@@ -1,0 +1,9 @@
+# Project metadata / tooling state
+.omo/
+.codegraph
+
+# Logs
+*.log
+
+# OS
+.DS_Store
