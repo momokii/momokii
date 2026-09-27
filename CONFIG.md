@@ -59,7 +59,7 @@ Note: this one-liner only hits unescaped tokens. Text-position tokens are backsl
 10. Run the grep below (expect no output), then open the profile and check every image renders.
 
 ```bash
-grep -oE '<[A-Z][A-Z_0-9]*>' README.md | sort | uniq -c
+grep -nE '<[A-Z]' README.md | sort | uniq -c
 ```
 
 ## Do not touch

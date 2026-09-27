@@ -122,7 +122,7 @@ git remote add origin git@github.com:<USERNAME>/<USERNAME>.git && git push -u or
 Two situations to expect:
 
 - `remote origin already exists`: check what it points at with `git remote -v`, then reset it with `git remote set-url origin git@github.com:<USERNAME>/<USERNAME>.git` and push again.
-- The push is rejected because the remote already has the README created in Part A. Reconcile with `git pull --rebase origin main` and then `git push -u origin main`. If you are certain your local copies are the ones you want to keep, `git push --force -u origin main` replaces the remote files.
+- The push is rejected because the remote already has the README created in Part A. Reconcile with `git pull --rebase origin main` and then `git push -u origin main`. If the rebase stops with a README.md conflict, keep your local version with `git checkout --theirs README.md && git add README.md && git rebase --continue`, then push. If you are certain your local copies are the ones you want to keep, `git push --force -u origin main` replaces the remote files.
 
 ### B3. gh CLI (optional)
 
@@ -181,7 +181,7 @@ The only hits you may ignore are inside the token-table comment block at the top
 | Profile area is blank under your username | `README.md` is empty | A non-empty `README.md` is required. Add content through B1 or B2, commit to `main`, refresh the profile. |
 | Pushes do not trigger the snake; files landed on a different branch | Default branch is not `main`, and the workflow only triggers on pushes to `main` | Settings, Default branch, set it to `main`. Re-run `Generate Snake` per Part D. |
 | Old versions of the snake or stats images keep showing after edits | GitHub's Camo proxy caches images and serves stale copies | Change the URL so the cache misses: version the filename, or append `?v=1` (then `?v=2`, and so on) to the image `src`. Camo purges automatically when the URL changes; there is no manual purge button. |
-| Everything is set up correctly, but the profile README will not appear on an account created before July 2020 | Legacy accounts do not get profile READMEs automatically | Open the `<USERNAME>/<USERNAME>` repo and use the **Share to profile** prompt GitHub shows there, once. Accounts created July 2020 or later need no opt-in. |
+| Everything is set up correctly, but the profile README will not appear on a public repo named after your username created before July 2020 | Repos with that name created before July 2020 do not get profile READMEs automatically | Open the `<USERNAME>/<USERNAME>` repo and use the **Share to profile** prompt GitHub shows there, once. Repos with that name created July 2020 or later need no opt-in. |
 | README renders on an organization page but not on your personal profile | Organization profile READMEs use a different mechanism: a public repo named `.github` containing `profile/README.md`, and that mechanism is org-only | For your personal profile, the README must live in `<USERNAME>/<USERNAME>` under your personal account. The `.github` plus `profile/README.md` setup does nothing for user profiles. |
 | Uncertainty: is any of this GitHub Pages? | Profile README and GitHub Pages are two different features | No Pages involved here. See the comparison box directly below this table. |
 
