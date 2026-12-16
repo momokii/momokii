@@ -64,7 +64,18 @@ def main(argv: list[str] | None = None) -> int:
         _write_atomic(args.out_dir / filename, svg)
         print(f"wrote {args.out_dir / filename} ({len(svg.encode('utf-8'))} bytes)")
 
-    print(f"repos={data['repo_count']} stars={data['total_stars']} commits_90d={data['total_commits_90d']}")
+    print(
+        f"repos={data['repo_count']} stars={data['total_stars']} forks={data['total_forks']} "
+        f"commits_90d={data['total_commits_90d']} participation_repos={data['participation_repos']} "
+        f"participation_total={data['participation_total']}"
+    )
+    print(
+        "latest_ships="
+        + ", ".join(
+            ship["name"] + (f"@{ship['latest_release']['tag']}" if ship.get("latest_release") else "")
+            for ship in data.get("latest_ships", [])
+        )
+    )
     print(f"languages={', '.join(item['name'] + ':' + str(item['count']) for item in data['languages'])}")
     for repo in data["top_repos"]:
         metrics = repo["metrics"]

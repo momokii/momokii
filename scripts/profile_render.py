@@ -106,6 +106,7 @@ STYLE = """
     .score-bar { transform-box: fill-box; transform-origin: left center; animation: grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
     .spark-bar { transform-box: fill-box; transform-origin: center bottom; animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
     .week-bar { transform-box: fill-box; transform-origin: center bottom; animation: rise 0.75s cubic-bezier(0.2, 0.7, 0.22, 1) both; }
+    .pulse-bar { transform-box: fill-box; transform-origin: center bottom; animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
     .donut-seg { animation: fade 0.9s ease both; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.28; } }
     @keyframes ping { 0% { transform: scale(0.85); opacity: 0.55; } 75%, 100% { transform: scale(2.8); opacity: 0; } }
@@ -114,7 +115,7 @@ STYLE = """
     @keyframes rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
     @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
     @media (prefers-reduced-motion: reduce) {
-      .live, .ping, .radar-sweep, .blip, .score-bar, .spark-bar, .week-bar, .donut-seg {
+      .live, .ping, .radar-sweep, .blip, .score-bar, .spark-bar, .week-bar, .pulse-bar, .donut-seg {
         animation: none !important;
       }
     }
@@ -357,7 +358,7 @@ def _signal_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> t
     )
     stats = [
         (_fmt_int(data.get("repo_count")), "public repositories", accents[0]),
-        (_fmt_int(data.get("total_stars")), "stars earned", accents[1]),
+        (_fmt_int(data.get("total_stars")), f"stars earned / {_fmt_int(data.get('total_forks'))} forks", accents[1]),
         (_fmt_int(data.get("total_commits_90d")), "commits in 90 days", accents[2]),
         (data.get("top_language") or "Other", "top language", accents[3]),
     ]
@@ -469,14 +470,122 @@ def _signal_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> t
     return parts, height
 
 
+def _pulse_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> tuple[list[str], int]:
+    """Build recent ships and the aggregated 52-week activity strip."""
+    height = 424
+    text = palette["text"]
+    muted = palette["muted"]
+    faint = palette["faint"]
+    accents = palette["accents"]
+    weeks = [int(value) for value in (data.get("participation_weeks") or [])]
+    parts: list[str] = []
+    total_label = (
+        f"52-week total: {_fmt_int(data.get('participation_total', sum(weeks)))} commits"
+        if weeks
+        else "52-week activity unavailable"
+    )
+    parts.append(
+        f'<text x="56" y="{y0 + 68}" class="serif" font-size="44" font-weight="700" fill="{text}">Pulse</text>'
+        f'<text x="1024" y="{y0 + 67}" text-anchor="end" font-size="15.5" fill="{muted}">{_esc(total_label)}</text>'
+        f'<text x="56" y="{y0 + 103}" font-size="17.5" fill="{muted}">'
+        f'Newest public pushes and the 52-week commit rhythm across public repositories.</text>'
+        f'<text x="56" y="{y0 + 142}" font-size="13.5" fill="{faint}">Recent ships</text>'
+        f'<text x="600" y="{y0 + 142}" font-size="13.5" fill="{faint}">52-week activity</text>'
+    )
+    ships = data.get("latest_ships") or []
+    updated = parse_timestamp(data.get("updated_at"))
+    displayed = ships[:5]
+    for index, ship in enumerate(displayed):
+        top = y0 + 162 + index * 46
+        accent = accents[index % len(accents)]
+        parts.append(
+            f'<circle cx="64" cy="{top + 10}" r="4" fill="{accent}"/>'
+            f'<text x="78" y="{top + 15}" font-size="18.5" font-weight="700" fill="{text}">'
+            f'{_esc(_truncate(ship.get("name") or "Unknown", 28))}</text>'
+        )
+        pushed = parse_timestamp(ship.get("pushed_at"))
+        age = relative_age(pushed, updated) if pushed and updated else "recently"
+        parts.append(
+            f'<text x="560" y="{top + 15}" text-anchor="end" font-size="13.2" fill="{faint}">{_esc(age)}</text>'
+        )
+        release = ship.get("latest_release") or {}
+        tag = _truncate(str(release.get("tag") or ""), 16)
+        description = ship.get("description") or "No description yet."
+        description = _truncate(description, 52 if tag else 64)
+        parts.append(
+            f'<text x="78" y="{top + 34}" font-size="13.6" fill="{faint}">{_esc(description)}</text>'
+        )
+        if tag:
+            parts.append(
+                f'<text x="560" y="{top + 34}" text-anchor="end" font-size="12.8" font-weight="600" fill="{accent}">{_esc(tag)}</text>'
+            )
+        if index < len(displayed) - 1:
+            parts.append(
+                f'<line x1="56" y1="{top + 44}" x2="560" y2="{top + 44}" stroke="{palette["rule"]}" stroke-opacity="0.07"/>'
+            )
+    chart_left = 600
+    chart_right = 1024
+    baseline = y0 + 332
+    chart_top = y0 + 174
+    chart_height = baseline - chart_top
+    if weeks:
+        max_week = max(1, max(weeks))
+        parts.append(
+            f'<text x="1024" y="{y0 + 142}" text-anchor="end" font-size="13.5" fill="{faint}">peak {_fmt_int(max_week)}/week</text>'
+        )
+        for fraction in (0.25, 0.5, 0.75, 1.0):
+            y = baseline - chart_height * fraction
+            parts.append(
+                f'<line x1="{chart_left}" y1="{y:.1f}" x2="{chart_right}" y2="{y:.1f}" '
+                f'stroke="{palette["rule"]}" stroke-opacity="0.055"/>'
+            )
+        parts.append(
+            f'<line x1="{chart_left}" y1="{baseline}" x2="{chart_right}" y2="{baseline}" '
+            f'stroke="{palette["rule"]}" stroke-opacity="0.18"/>'
+        )
+        step = (chart_right - chart_left) / len(weeks)
+        bar_w = min(6.0, step * 0.72)
+        for index, value in enumerate(weeks):
+            x = chart_left + index * step + (step - bar_w) / 2
+            bar_h = max(2.0, value / max_week * chart_height) if value else 1.5
+            y = baseline - bar_h
+            opacity = round(0.32 + 0.68 * (value / max_week), 3) if max_week else 0.32
+            fill = accents[1] if index == len(weeks) - 1 else accents[0]
+            parts.append(
+                f'<rect x="{x:.2f}" y="{y:.1f}" width="{bar_w:.2f}" height="{bar_h:.1f}" rx="1.5" '
+                f'fill="{fill}" fill-opacity="{opacity}" class="pulse-bar" '
+                f'style="animation-delay:{index * 12}ms"/>'
+            )
+        parts.append(
+            f'<text x="{chart_left}" y="{baseline + 22}" font-size="12.5" fill="{faint}">52w ago</text>'
+            f'<text x="{chart_right}" y="{baseline + 22}" text-anchor="end" font-size="12.5" fill="{faint}">now</text>'
+        )
+        repo_count = int(data.get("participation_repos") or 0)
+        if repo_count:
+            parts.append(
+                f'<text x="{(chart_left + chart_right) / 2:.1f}" y="{baseline + 22}" text-anchor="middle" '
+                f'font-size="12.5" fill="{faint}">from {_fmt_int(repo_count)} repos</text>'
+            )
+    else:
+        parts.append(
+            f'<line x1="{chart_left}" y1="{baseline}" x2="{chart_right}" y2="{baseline}" '
+            f'stroke="{palette["rule"]}" stroke-opacity="0.18"/>'
+            f'<text x="{(chart_left + chart_right) / 2:.1f}" y="{y0 + 260}" text-anchor="middle" '
+            f'font-size="15" fill="{faint}">Weekly activity is unavailable for this snapshot.</text>'
+        )
+    return parts, height
+
+
 def render_dashboard_svg(data: dict[str, Any], theme: str = "dark") -> str:
-    """Render the combined radar + signal sheet for one GitHub theme."""
+    """Render the combined radar + pulse + signal sheet for one GitHub theme."""
     if theme not in PALETTES:
         raise ValueError(f"unknown theme: {theme}")
     palette = PALETTES[theme]
     width = 1080
     radar_parts, radar_height = _radar_section(data, palette, 0)
-    signal_y = radar_height
+    pulse_y = radar_height
+    pulse_parts, pulse_height = _pulse_section(data, palette, pulse_y)
+    signal_y = pulse_y + pulse_height
     signal_parts, signal_height = _signal_section(data, palette, signal_y)
     height = signal_y + signal_height
     repos = data["top_repos"]
@@ -484,10 +593,11 @@ def render_dashboard_svg(data: dict[str, Any], theme: str = "dark") -> str:
     updated = _fmt_date(data.get("updated_at"))
     desc = (
         f"Animated profile dashboard. Repository radar ranks {names} by weighted public GitHub "
-        f"activity, freshness, completeness, traction, and theme. Shipping signal shows "
-        f"{_fmt_int(data.get('repo_count'))} public repositories, {_fmt_int(data.get('total_stars'))} "
-        f"stars, {_fmt_int(data.get('total_commits_90d'))} commits in 90 days, weekly commits, "
-        f"and language mix. Updated {updated}."
+        f"activity, freshness, completeness, traction, and theme. Pulse lists the newest public "
+        f"pushes and a 52-week commit strip across {_fmt_int(data.get('participation_repos', 0))} "
+        f"repositories. Shipping signal shows {_fmt_int(data.get('repo_count'))} public repositories, "
+        f"{_fmt_int(data.get('total_stars'))} stars, {_fmt_int(data.get('total_commits_90d'))} commits "
+        f"in 90 days, weekly commits, and language mix. Updated {updated}."
     )
     parts = [
         _open_svg(
@@ -519,6 +629,10 @@ def render_dashboard_svg(data: dict[str, Any], theme: str = "dark") -> str:
     if float(palette.get("shine_opacity") or 0) > 0:
         parts.append(f'<rect width="{width}" height="{radar_height}" fill="url(#radar-shine)"/>')
     parts.extend(radar_parts)
+    parts.append(
+        f'<line x1="56" y1="{pulse_y}" x2="1024" y2="{pulse_y}" stroke="{palette["rule"]}" stroke-opacity="0.16"/>'
+    )
+    parts.extend(pulse_parts)
     parts.append(
         f'<line x1="56" y1="{signal_y}" x2="1024" y2="{signal_y}" stroke="{palette["rule"]}" stroke-opacity="0.16"/>'
     )

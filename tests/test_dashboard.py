@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -88,6 +89,29 @@ def _fixture_data() -> dict:
         (NOW - timedelta(weeks=11 - idx)).replace(hour=0, minute=0, second=0, microsecond=0).isoformat().replace("+00:00", "Z")
         for idx in range(12)
     ]
+    latest_ships = [
+        {
+            "name": "kevelry",
+            "description": "Self-hosted CVE intelligence with replayable snapshots.",
+            "language": "TypeScript",
+            "pushed_at": "2026-12-15T06:00:00Z",
+            "latest_release": {"tag": "v1.2.0", "name": "v1.2.0", "published_at": "2026-12-10T00:00:00Z"},
+        },
+        {
+            "name": "boxbox-replay",
+            "description": "Formula 1 telemetry race-replay data-visualization <script>alert(1)</script> & more",
+            "language": "TypeScript",
+            "pushed_at": "2026-12-05T06:00:00Z",
+            "latest_release": None,
+        },
+        {
+            "name": "shirudo-poc",
+            "description": "",
+            "language": "Shell",
+            "pushed_at": "2026-12-13T06:00:00Z",
+            "latest_release": None,
+        },
+    ]
     return {
         "username": "momokii",
         "updated_at": NOW.isoformat().replace("+00:00", "Z"),
@@ -96,7 +120,11 @@ def _fixture_data() -> dict:
         "total_stars": 9,
         "total_forks": 4,
         "total_commits_90d": 1314,
+        "participation_weeks": [idx % 9 + (idx // 13) for idx in range(52)],
+        "participation_repos": 77,
+        "participation_total": sum(idx % 9 + (idx // 13) for idx in range(52)),
         "latest_push": {"name": "artex-lab-setup", "age": "3h ago", "pushed_at": "2026-12-16T03:20:00Z"},
+        "latest_ships": latest_ships,
         "top_repos": repos,
         "week_starts": week_starts,
         "weekly_totals": [2, 5, 8, 6, 9, 8, 5, 14, 10, 7, 11, 9],
@@ -196,6 +224,101 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(data_mod.relative_age(NOW - timedelta(days=75), NOW), "2mo ago")
 
 
+class ParticipationAndReleaseTests(unittest.TestCase):
+    def test_aggregate_participation_pads_and_sums(self) -> None:
+        result = data_mod.aggregate_participation([[1, 2], None, [3, 4, 5]], length=4)
+        self.assertEqual(result, [0, 3, 5, 7])
+        self.assertEqual(len(data_mod.aggregate_participation([], length=52)), 52)
+
+    def test_fetch_participation_parses_and_pads(self) -> None:
+        body = json.dumps({"all": [1, 2, 3]}).encode()
+        with mock.patch.object(data_mod, "_request", return_value=(200, {}, body)):
+            values = data_mod.fetch_participation("momokii/kevelry", None)
+        self.assertEqual(len(values), 52)
+        self.assertEqual(values[-3:], [1, 2, 3])
+        self.assertEqual(values[0], 0)
+
+    def test_fetch_participation_returns_none_for_forbidden_or_202(self) -> None:
+        with mock.patch.object(data_mod, "_request", return_value=(403, {}, b'{}')):
+            self.assertIsNone(data_mod.fetch_participation("momokii/x", None))
+        with mock.patch.object(data_mod, "_request", return_value=(202, {}, b"")):
+            with mock.patch.object(data_mod.time, "sleep"):
+                self.assertIsNone(data_mod.fetch_participation("momokii/x", None, retries=0))
+        body = json.dumps({"all": [4] * 52}).encode()
+        with mock.patch.object(
+            data_mod,
+            "_request",
+            side_effect=[(202, {}, b""), (200, {}, body)],
+        ) as request, mock.patch.object(data_mod.time, "sleep") as sleep:
+            values = data_mod.fetch_participation("momokii/x", None, retries=1)
+        self.assertEqual(values, [4] * 52)
+        self.assertEqual(request.call_count, 2)
+        sleep.assert_called_once()
+
+    def test_fetch_latest_release_filters_drafts(self) -> None:
+        body = json.dumps(
+            [{"tag_name": "v0-draft", "draft": True}, {"tag_name": "v1.0.0", "name": "First stable", "draft": False, "published_at": "2026-12-01T00:00:00Z"}]
+        ).encode()
+        with mock.patch.object(data_mod, "_request", return_value=(200, {}, body)):
+            release = data_mod.fetch_latest_release("momokii/relay-nest", None)
+        self.assertEqual(release["tag"], "v1.0.0")
+        self.assertEqual(release["name"], "First stable")
+        with mock.patch.object(data_mod, "_request", return_value=(404, {}, b"")):
+            self.assertIsNone(data_mod.fetch_latest_release("momokii/none", None))
+
+
+class BuildDataTests(unittest.TestCase):
+    def test_build_dashboard_data_includes_participation_and_latest_ships(self) -> None:
+        repos = [
+            {
+                "name": "alpha",
+                "full_name": "momokii/alpha",
+                "description": "Self-hosted security lab",
+                "language": "Go",
+                "license": {"spdx_id": "MIT"},
+                "size": 100,
+                "stargazers_count": 1,
+                "forks_count": 0,
+                "pushed_at": "2026-12-15T06:00:00Z",
+                "html_url": "https://github.com/momokii/alpha",
+            },
+            {
+                "name": "beta",
+                "full_name": "momokii/beta",
+                "description": "",
+                "language": "Python",
+                "license": None,
+                "size": 20,
+                "stargazers_count": 0,
+                "forks_count": 2,
+                "pushed_at": "2026-12-10T06:00:00Z",
+                "html_url": "https://github.com/momokii/beta",
+            },
+        ]
+        config = data_mod.load_config()
+        with (
+            mock.patch.object(data_mod, "fetch_user", return_value={"followers": 5}),
+            mock.patch.object(data_mod, "fetch_repos", return_value=repos),
+            mock.patch.object(data_mod, "fetch_commit_count", side_effect=[12, 3]),
+            mock.patch.object(data_mod, "fetch_participation", return_value=[1] * 52),
+            mock.patch.object(data_mod, "fetch_commit_dates", return_value=[]),
+            mock.patch.object(
+                data_mod,
+                "fetch_latest_release",
+                return_value={"tag": "v1.0.0", "name": "v1.0.0", "published_at": None},
+            ),
+        ):
+            data = data_mod.build_dashboard_data(config, now=NOW)
+        self.assertEqual(data["participation_weeks"], [2] * 52)
+        self.assertEqual(data["participation_repos"], 2)
+        self.assertEqual(data["participation_total"], 104)
+        self.assertEqual(data["total_forks"], 2)
+        self.assertEqual(len(data["top_repos"]), 2)
+        self.assertEqual(len(data["top_repos"][0]["weekly"]), 12)
+        self.assertEqual([ship["name"] for ship in data["latest_ships"]], ["alpha", "beta"])
+        self.assertEqual(data["latest_ships"][0]["latest_release"]["tag"], "v1.0.0")
+
+
 class ApiParsingTests(unittest.TestCase):
     def test_fetch_repos_filters_forks_archived_excluded_and_self(self) -> None:
         batch = [
@@ -235,8 +358,16 @@ class RenderTests(unittest.TestCase):
         self.assertIn("No description yet.", svg)
         self.assertIn("1,314", svg)
         self.assertIn("Latest push: artex-lab-setup (3h ago)", svg)
+        self.assertIn("Pulse", svg)
+        self.assertIn("Recent ships", svg)
+        self.assertIn("52-week activity", svg)
+        self.assertIn("52-week total:", svg)
+        self.assertIn("from 77 repos", svg)
+        self.assertIn("v1.2.0", svg)
+        self.assertIn("stars earned / 4 forks", svg)
         self.assertEqual(svg.count('class="score-bar"'), 6)
         self.assertEqual(svg.count('class="week-bar"'), 12)
+        self.assertEqual(svg.count('class="pulse-bar"'), 52)
         self.assertIn("prefers-reduced-motion", svg)
         self.assertNotIn("infinite", svg)
 
@@ -252,6 +383,17 @@ class RenderTests(unittest.TestCase):
     def test_unknown_theme_rejected(self) -> None:
         with self.assertRaises(ValueError):
             render_mod.render_dashboard_svg(_fixture_data(), "sepia")
+
+    def test_dashboard_handles_missing_participation(self) -> None:
+        data = _fixture_data()
+        data["participation_weeks"] = []
+        data["participation_repos"] = 0
+        data["participation_total"] = 0
+        svg = render_mod.render_dashboard_svg(data, "light")
+        ET.fromstring(svg)
+        self.assertIn("Weekly activity is unavailable for this snapshot.", svg)
+        self.assertIn("52-week activity unavailable", svg)
+        self.assertEqual(svg.count('class="pulse-bar"'), 0)
 
     def test_theme_palette_contrast(self) -> None:
         def luminance(value: str) -> float:

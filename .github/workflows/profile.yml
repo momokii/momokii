@@ -54,6 +54,9 @@ jobs:
           do
             test -s "$file"
             grep -q 'Repository radar' "$file"
+            grep -q 'Pulse' "$file"
+            grep -q 'Recent ships' "$file"
+            grep -q '52-week activity' "$file"
             grep -q 'Shipping signal' "$file"
             grep -q 'Updated ' "$file"
             grep -q 'data-theme=' "$file"

@@ -6,6 +6,7 @@ helpers are isolated at the bottom half of the file.
 
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import re
@@ -50,6 +51,11 @@ def load_config(path: Path | str | None = None) -> dict[str, Any]:
     ):
         if float(config[key]) <= 0:
             raise ValueError(f"{key} must be positive")
+    for key in ("latest_ships", "latest_releases"):
+        if int(config.get(key, 0)) < 0:
+            raise ValueError(f"{key} must be zero or positive")
+    if int(config.get("participation_retries", 0)) < 0:
+        raise ValueError("participation_retries must be zero or positive")
     return config
 
 
@@ -206,6 +212,25 @@ def language_mix(repos: list[dict[str, Any]], keep: int = 5) -> list[dict[str, A
     return result
 
 
+def aggregate_participation(
+    series_list: list[list[int] | None], length: int = 52
+) -> list[int]:
+    """Sum weekly participation arrays oldest-to-newest, padding short arrays left."""
+    totals = [0] * length
+    for values in series_list:
+        if not values:
+            continue
+        cleaned = [max(0, int(value)) for value in values]
+        aligned = (
+            cleaned[-length:]
+            if len(cleaned) >= length
+            else [0] * (length - len(cleaned)) + cleaned
+        )
+        for index, value in enumerate(aligned):
+            totals[index] += value
+    return totals
+
+
 def relative_age(then: datetime, now: datetime) -> str:
     seconds = max(0.0, (now - then).total_seconds())
     hours = seconds / 3600.0
@@ -255,7 +280,7 @@ def _request(
             retry_after = exc.headers.get("Retry-After")
             delay = float(retry_after) if retry_after and retry_after.isdigit() else 2**attempt
             time.sleep(min(delay, 10))
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (urllib.error.URLError, TimeoutError, http.client.HTTPException) as exc:
             last_error = exc
             if attempt >= retries:
                 break
@@ -378,6 +403,82 @@ def fetch_commit_dates(
     return dates
 
 
+def fetch_participation(
+    full_name: str,
+    token: str | None,
+    *,
+    retries: int = 1,
+    retry_delay: float = 1.5,
+) -> list[int] | None:
+    """Return 52 weekly commit counts, or None when the stats endpoint is unavailable."""
+    url = f"{API_ROOT}/repos/{full_name}/stats/participation"
+    for attempt in range(retries + 1):
+        try:
+            status, _, body = _request(url, token, allow={403, 404, 409})
+        except ApiError:
+            return None
+        if status in {403, 404, 409}:
+            return None
+        if status == 202:
+            if attempt >= retries:
+                return None
+            time.sleep(retry_delay * (attempt + 1))
+            continue
+        if status != 200:
+            return None
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except json.JSONDecodeError:
+            return None
+        values = payload.get("all") if isinstance(payload, dict) else None
+        if not isinstance(values, list):
+            return None
+        cleaned: list[int] = []
+        for value in values:
+            try:
+                cleaned.append(max(0, int(value)))
+            except (TypeError, ValueError):
+                cleaned.append(0)
+        if len(cleaned) >= 52:
+            return cleaned[-52:]
+        return [0] * (52 - len(cleaned)) + cleaned
+    return None
+
+
+def fetch_latest_release(
+    full_name: str,
+    token: str | None,
+) -> dict[str, Any] | None:
+    """Return the newest non-draft release, or None when the repo has none."""
+    try:
+        status, _, body = _request(
+            f"{API_ROOT}/repos/{full_name}/releases?per_page=1",
+            token,
+            allow={403, 404, 409},
+        )
+    except ApiError:
+        return None
+    if status != 200 or not body:
+        return None
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, list):
+        return None
+    for release in data:
+        if not isinstance(release, dict) or release.get("draft"):
+            continue
+        tag = _clean_text(release.get("tag_name") or release.get("name"), 40)
+        if tag:
+            return {
+                "tag": tag,
+                "name": _clean_text(release.get("name"), 80),
+                "published_at": release.get("published_at"),
+            }
+    return None
+
+
 def build_dashboard_data(
     config: dict[str, Any],
     token: str | None = None,
@@ -391,13 +492,46 @@ def build_dashboard_data(
         raise ApiError("No public repositories returned for the profile")
 
     since_activity = now - timedelta(days=int(config["activity_window_days"]))
+    participation_retries = int(config.get("participation_retries", 1))
     scored: list[dict[str, Any]] = []
+    participation_series: list[list[int]] = []
     for repo in raw_repos:
         commits_90d = fetch_commit_count(repo["full_name"], token, since_activity)
         scored.append(score_repo(repo, now=now, commits_90d=commits_90d, config=config))
+        try:
+            series = fetch_participation(
+                repo["full_name"], token, retries=participation_retries
+            )
+        except ApiError:
+            series = None
+        if series is not None:
+            participation_series.append(series)
     scored.sort(key=lambda item: (-item["score"], item["name"].lower()))
     top_n = min(int(config["top_n"]), len(scored))
     top_repos = scored[:top_n]
+
+    participation_weeks = (
+        aggregate_participation(participation_series) if participation_series else []
+    )
+    latest_ship_count = max(0, int(config.get("latest_ships", 5)))
+    release_count = max(0, int(config.get("latest_releases", 5)))
+    by_push = sorted(
+        (item for item in scored if item["pushed_at"]),
+        key=lambda item: item["pushed_at"],
+        reverse=True,
+    )[:latest_ship_count]
+    latest_ships: list[dict[str, Any]] = []
+    for index, item in enumerate(by_push):
+        ship = dict(item)
+        ship["latest_release"] = None
+        if index < release_count:
+            try:
+                ship["latest_release"] = fetch_latest_release(
+                    f"{username}/{item['name']}", token
+                )
+            except ApiError:
+                ship["latest_release"] = None
+        latest_ships.append(ship)
 
     week_starts = make_week_starts(now, int(config["weekly_window_weeks"]))
     for repo in top_repos:
@@ -435,7 +569,11 @@ def build_dashboard_data(
         "total_stars": sum(item["stars"] for item in scored),
         "total_forks": sum(item["forks"] for item in scored),
         "total_commits_90d": total_commits,
+        "participation_weeks": participation_weeks,
+        "participation_repos": len(participation_series),
+        "participation_total": sum(participation_weeks),
         "latest_push": latest_push,
+        "latest_ships": latest_ships,
         "top_repos": top_repos,
         "week_starts": [week.isoformat().replace("+00:00", "Z") for week in week_starts],
         "weekly_totals": weekly_totals,
