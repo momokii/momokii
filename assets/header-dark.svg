@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="420" viewBox="0 0 1600 420" role="img" aria-labelledby="title desc">
+  <title id="title">Kelana Chandra Helyandika</title>
+  <desc id="desc">Product Engineer working on secure backend systems, DevSecOps automation, and self-hosted security tooling.</desc>
+  <rect width="1600" height="420" fill="#091B1C"/>
+  <g fill="#F2F5EF" font-family="Georgia, 'Times New Roman', serif" font-weight="700">
+    <text x="84" y="206" font-size="96" letter-spacing="-2">Kelana Chandra</text>
+    <text x="84" y="302" font-size="96" letter-spacing="-2">Helyandika</text>
+  </g>
+  <line x1="1032" y1="116" x2="1032" y2="304" stroke="#F2F5EF" stroke-opacity="0.18"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="1074" y="168" fill="#F2F5EF" font-family="Georgia, 'Times New Roman', serif" font-size="42" font-style="italic">Product Engineer</text>
+    <text x="1074" y="222" fill="#B9D0C9" font-size="24">Secure backend systems</text>
+    <text x="1074" y="258" fill="#B9D0C9" font-size="24">DevSecOps automation</text>
+    <text x="1074" y="294" fill="#B9D0C9" font-size="24">Self-hosted security tooling</text>
+  </g>
+  <line x1="84" y1="346" x2="1516" y2="346" stroke="#F2F5EF" stroke-opacity="0.18"/>
+  <rect x="84" y="370" width="12" height="12" fill="#6FC7B2"/>
+  <text x="112" y="383" fill="#F2F5EF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600">kelanach.xyz</text>
+  <text x="1516" y="383" text-anchor="end" fill="#85A29D" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22">github.com/momokii</text>
+</svg>

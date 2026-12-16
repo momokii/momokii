@@ -1,102 +1,36 @@
-<!--
-  PROFILE README - PERSONALIZATION TOKENS
-  Replace every bracketed token in place before publishing. Keep the section order.
-  The repo must be public and named <USERNAME>/<USERNAME>.
-  URL-encode spaces in any value that ends up inside a URL.
-
-  <USERNAME>         GitHub handle (stats URLs, repo links, snake images)
-  <DISPLAY_NAME>     Name shown on the banner
-  <TAGLINE>          One-line positioning statement
-  <TYPING_LINE_1>    Typing animation, line 1
-  <TYPING_LINE_2>    Typing animation, line 2
-  <TYPING_LINE_3>    Typing animation, line 3
-  <TYPING_LINE_4>    Typing animation, line 4
-  <LINKEDIN_URL>     Full LinkedIn profile URL
-  <TWITTER_URL>      Full X profile URL
-  <PORTFOLIO_URL>    Full portfolio site URL
-  <EMAIL>            Contact email address
-  <SKILLICONS_TOP>   skillicons.dev ids for top languages, comma separated
-  <SKILLICONS_TOOLS> skillicons.dev ids for tools, comma separated
-  <FEATURED_REPO_1>  Repo 1 name, also used in its GitHub link
-  <FEATURED_REPO_2>  Repo 2 name, also used in its GitHub link
-  <FEATURED_REPO_3>  Repo 3 name, also used in its GitHub link
-  <FEATURED_DESC_1>  What repo 1 does, one line
-  <FEATURED_DESC_2>  What repo 2 does, one line
-  <FEATURED_DESC_3>  What repo 3 does, one line
-  <STARS_1>          Repo 1 star count
-  <STARS_2>          Repo 2 star count
-  <STARS_3>          Repo 3 star count
-  <CURRENTLY>        What you are working on right now
-  <LEARNING>         What you are learning
-  <ASK_ME_ABOUT>     Topics people should ask you about
-  <FUN_FACT>         One human detail
--->
-
 <!-- markdownlint-disable MD013 MD033 MD041 -->
 
-<div align="center">
-  <img alt="<DISPLAY_NAME> banner" src="https://capsule-render.vercel.app/api?type=waving&color=gradient&height=200&section=header&text=<DISPLAY_NAME>&fontSize=70&animation=fadeIn">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/momokii/momokii/main/assets/header-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/momokii/momokii/main/assets/header-light.svg">
+  <img src="https://raw.githubusercontent.com/momokii/momokii/main/assets/header-light.svg" alt="Kelana Chandra Helyandika, Product Engineer focused on secure backend systems, DevSecOps automation, and self-hosted security tooling." width="100%">
+</picture>
 
-  ![Typing animation](https://readme-typing-svg.demolab.com?lines=<TYPING_LINE_1>;<TYPING_LINE_2>;<TYPING_LINE_3>;<TYPING_LINE_4>&center=true&vCenter=true&width=500)
+I'm a Product Engineer at Protergo, working on secure backend systems, DevSecOps automation, and self-hosted security tooling. I like turning messy security operations into small, inspectable tools: evidence-backed findings, replayable snapshots, and infrastructure that stays easy to own.
 
-</div>
+### Selected work
 
-> \<TAGLINE\>
+| Project | What it does |
+| --- | --- |
+| [`kevelry`](https://github.com/momokii/kevelry) | Self-hosted CVE intelligence with explainable prioritization, Change Radar, replayable snapshots, and a read-only API. One Docker image. |
+| [`shirudo-poc`](https://github.com/momokii/shirudo-poc) | Reproducible Docker and QEMU lab for the Shirudo `bpf-next` shield: signed `upatch`, CVE-2026-31431 demonstration, and TPM evidence. |
+| [`buktirilis`](https://github.com/momokii/buktirilis) | Self-hosted security workspace with scoped runs, evidence-backed findings, retests, release comparison, and frozen exports. |
+| [`go-codecheck`](https://github.com/momokii/go-codecheck) | Cross-platform desktop app that scans local codebases with Semgrep and produces readable reports. |
 
-## About
+### Also building
 
-- Currently: \<CURRENTLY\>
-- Learning: \<LEARNING\>
-- Ask me about: \<ASK_ME_ABOUT\>
-- Fun fact: \<FUN_FACT\>
+- [`agentscope`](https://github.com/momokii/agentscope): Mission control for coding agents, with a live fleet view, full transcripts, cost tracking, and history in a single Go binary. Read-only by design.
+- [`zerodrop`](https://github.com/momokii/zerodrop): Air-gapped, zero-knowledge credential delivery with browser-side encryption and an offline QR handoff.
+- [`artex-lab-setup`](https://github.com/momokii/artex-lab-setup): Sandboxed, reproducible lab for authorised AI-assisted security testing, with an egress allowlist and cost controls.
 
-## Connect
+### Find me
 
-<div align="center">
-  <a href="<LINKEDIN_URL>"><img alt="LinkedIn" src="https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white"></a>
-  <a href="<TWITTER_URL>"><img alt="X" src="https://img.shields.io/badge/X-000000?style=flat-square&logo=x&logoColor=white"></a>
-  <a href="<PORTFOLIO_URL>"><img alt="Portfolio" src="https://img.shields.io/badge/Portfolio-1F6FEB?style=flat-square&logo=googlechrome&logoColor=white"></a>
-  <a href="mailto:<EMAIL>"><img alt="Email" src="https://img.shields.io/badge/Email-EA4335?style=flat-square&logo=gmail&logoColor=white"></a>
-</div>
-
-## Tech Stack
-
-<div align="center">
-
-![Top languages](https://skillicons.dev/icons?i=<SKILLICONS_TOP>&perline=8)
-
-![Tools and platforms](https://skillicons.dev/icons?i=<SKILLICONS_TOOLS>&perline=8)
-
-</div>
-
-## Featured Projects
-
-| Project | Stars | What it does |
-| --- | --- | --- |
-| [`<FEATURED_REPO_1>`](https://github.com/<USERNAME>/<FEATURED_REPO_1>) | \<STARS_1\> | \<FEATURED_DESC_1\> |
-| [`<FEATURED_REPO_2>`](https://github.com/<USERNAME>/<FEATURED_REPO_2>) | \<STARS_2\> | \<FEATURED_DESC_2\> |
-| [`<FEATURED_REPO_3>`](https://github.com/<USERNAME>/<FEATURED_REPO_3>) | \<STARS_3\> | \<FEATURED_DESC_3\> |
-
-<details>
-<summary>Stats</summary>
-
-![GitHub stats](https://github-readme-stats.vercel.app/api?username=<USERNAME>&show_icons=true&hide_border=true&theme=tokyonight)
-
-![Top languages by repo](https://github-readme-stats.vercel.app/api/top-langs/?username=<USERNAME>&layout=compact&hide_border=true&theme=tokyonight)
-
-![Streak stats](https://streak-stats.demolab.com?user=<USERNAME>&theme=tokyonight&hide_border=true)
-
-<img alt="Contribution activity graph" src="https://github-readme-activity-graph.vercel.app/graph?username=<USERNAME>&theme=tokyo-night&hide_border=true&area=true" width="100%">
-
-</details>
-
-Stats reflect public code only. Private contributions don't show up here.
+[Website](https://kelanach.xyz) / [LinkedIn](https://www.linkedin.com/in/kelanach/) / [Medium](https://medium.com/@kelanach) / [Instagram](https://instagram.com/kelanach/)
 
 <div align="center">
-  <img alt="Profile views" src="https://komarev.com/ghpvc/?username=<USERNAME>&color=blueviolet&style=flat-square">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<USERNAME>/<USERNAME>/output/github-contribution-grid-snake-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/<USERNAME>/<USERNAME>/output/github-contribution-grid-snake.svg">
-    <img alt="Contribution snake" src="https://raw.githubusercontent.com/<USERNAME>/<USERNAME>/output/github-contribution-grid-snake.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/momokii/momokii/output/github-contribution-grid-snake-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/momokii/momokii/output/github-contribution-grid-snake.svg">
+    <img alt="Contribution graph animation" src="https://raw.githubusercontent.com/momokii/momokii/output/github-contribution-grid-snake.svg">
   </picture>
 </div>
