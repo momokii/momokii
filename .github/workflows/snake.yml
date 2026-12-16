@@ -1,8 +1,8 @@
-name: Generate Snake
+name: Refresh profile assets
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "0 */6 * * *"
   workflow_dispatch:
   push:
     branches:
@@ -12,16 +12,28 @@ permissions:
   contents: read
 
 concurrency:
-  group: snake-${{ github.ref }}
+  group: profile-assets-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  generate:
+  refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test dashboard generator
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Generate weighted dashboard SVGs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/generate_dashboard.py --out-dir dist
+
       - uses: Platane/snk/svg-only@d8f6715049803e982ee5ff501b6b9b7d5deeb09b # v3
         with:
           github_user_name: ${{ github.repository_owner }}
@@ -31,8 +43,15 @@ jobs:
 
       - name: Verify generated SVGs
         run: |
-          test -s dist/github-contribution-grid-snake.svg
-          test -s dist/github-contribution-grid-snake-dark.svg
+          for file in \
+            dist/repo-radar.svg \
+            dist/profile-signal.svg \
+            dist/github-contribution-grid-snake.svg \
+            dist/github-contribution-grid-snake-dark.svg
+          do
+            test -s "$file"
+          done
+          ! grep -qiE '<script|javascript:|<foreignObject' dist/*.svg
 
       - uses: crazy-max/ghaction-github-pages@80cf0dddcbee30a0e5f9da6af0402c3aef8d1856 # v5.1.0
         with:
