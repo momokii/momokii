@@ -1,12 +1,13 @@
 # Profile repo notes
 
-The published profile is driven by [`README.md`](../README.md) and two static SVG headers in [`assets/`](../assets).
+The published profile is driven by [`README.md`](../README.md), two static SVG headers in [`assets/`](../assets), and one dynamically generated dashboard with light/dark variants.
 
 - [`config/dashboard.json`](../config/dashboard.json): weights, keyword list, and curated boost for the weighted repository ranking.
-- [`scripts/generate_dashboard.py`](../scripts/generate_dashboard.py): fetches public GitHub data and writes `repo-radar.svg` and `profile-signal.svg`.
-- [`.github/workflows/snake.yml`](../.github/workflows/snake.yml): every six hours (and on push), runs the tests, regenerates both dashboard cards plus the snake SVGs, and publishes them to the `output` branch.
+- [`scripts/generate_dashboard.py`](../scripts/generate_dashboard.py): fetches public GitHub data and writes `profile-dashboard-light.svg` and `profile-dashboard-dark.svg` to `dist/`, published to the `output` branch.
+- [`.github/workflows/profile.yml`](../.github/workflows/profile.yml): runs every six hours (`17 */6 * * *` UTC), on push to `main`, and on manual dispatch; runs the unit tests, regenerates both theme variants, verifies them, and publishes `output`.
 - [`research-2026-12-15.md`](research-2026-12-15.md): verified state of the account, widget services, GitHub profile rules, design options, and deployment notes as of 2026-12-15.
 - [`research-dynamic-profile-2026-12-16.md`](research-dynamic-profile-2026-12-16.md): primary-source research for the animated weighted dashboard, caching, Actions limits, scoring formula, and motion/contrast guidance.
+- [`research-theme-variants-2026-12-16.md`](research-theme-variants-2026-12-16.md): live verification of `<themed-picture>` theme switching, markdown spacing, and the light/dark dashboard palette.
 - [`archive/`](archive/): the 2026-09-27 template plan (widget-heavy README, setup guide, personalization sheet). Historical only; the current README replaces it.
 
 The profile repo is public. Keep private working notes and credentials out of this directory.
