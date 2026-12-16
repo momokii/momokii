@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the animated profile dashboard SVGs from public GitHub data."""
+"""Generate the theme-aware animated profile dashboard SVGs from public GitHub data."""
 
 from __future__ import annotations
 
@@ -20,7 +20,12 @@ from profile_data import (  # noqa: E402
     load_config,
     parse_timestamp,
 )
-from profile_render import render_radar_svg, render_signal_svg  # noqa: E402
+from profile_render import render_dashboard_svg  # noqa: E402
+
+OUTPUT_FILES = {
+    "light": "profile-dashboard-light.svg",
+    "dark": "profile-dashboard-dark.svg",
+}
 
 
 def _write_atomic(path: Path, content: str) -> None:
@@ -53,13 +58,11 @@ def main(argv: list[str] | None = None) -> int:
     token = os.environ.get("GITHUB_TOKEN") or None
     data = build_dashboard_data(config, token, now)
 
-    radar_svg = render_radar_svg(data)
-    signal_svg = render_signal_svg(data)
-    validate_svg(radar_svg)
-    validate_svg(signal_svg)
-
-    _write_atomic(args.out_dir / "repo-radar.svg", radar_svg)
-    _write_atomic(args.out_dir / "profile-signal.svg", signal_svg)
+    for theme, filename in OUTPUT_FILES.items():
+        svg = render_dashboard_svg(data, theme)
+        validate_svg(svg)
+        _write_atomic(args.out_dir / filename, svg)
+        print(f"wrote {args.out_dir / filename} ({len(svg.encode('utf-8'))} bytes)")
 
     print(f"repos={data['repo_count']} stars={data['total_stars']} commits_90d={data['total_commits_90d']}")
     print(f"languages={', '.join(item['name'] + ':' + str(item['count']) for item in data['languages'])}")
@@ -71,8 +74,6 @@ def main(argv: list[str] | None = None) -> int:
             f"comp={metrics['completeness']:.2f} trac={metrics['traction']:.2f} "
             f"theme={metrics['theme']:.2f} commits={repo['commits_90d']}"
         )
-    print(f"wrote {args.out_dir / 'repo-radar.svg'}")
-    print(f"wrote {args.out_dir / 'profile-signal.svg'}")
     return 0
 
 

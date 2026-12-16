@@ -219,31 +219,58 @@ class ApiParsingTests(unittest.TestCase):
 
 
 class RenderTests(unittest.TestCase):
-    def test_radar_svg_is_valid_and_escaped(self) -> None:
-        svg = render_mod.render_radar_svg(_fixture_data())
+    def test_dashboard_light_svg_is_valid_and_matches_header(self) -> None:
+        svg = render_mod.render_dashboard_svg(_fixture_data(), "light")
         ET.fromstring(svg)
         self.assertNotIn("<script", svg.lower())
         self.assertNotIn("javascript:", svg.lower())
+        self.assertIn('data-theme="light"', svg)
+        self.assertIn('fill="#EDF2EE"', svg)
         self.assertIn("Repository radar", svg)
+        self.assertIn("Shipping signal", svg)
         self.assertIn("kevelry", svg)
         self.assertIn("&lt;script&gt;", svg)
         self.assertIn("30% activity", svg)
         self.assertIn("No description yet.", svg)
+        self.assertIn("1,314", svg)
+        self.assertIn("Latest push: artex-lab-setup (3h ago)", svg)
         self.assertEqual(svg.count('class="score-bar"'), 6)
+        self.assertEqual(svg.count('class="week-bar"'), 12)
         self.assertIn("prefers-reduced-motion", svg)
         self.assertNotIn("infinite", svg)
 
-    def test_signal_svg_is_valid_and_contains_data(self) -> None:
-        svg = render_mod.render_signal_svg(_fixture_data())
+    def test_dashboard_dark_svg_is_valid(self) -> None:
+        svg = render_mod.render_dashboard_svg(_fixture_data(), "dark")
         ET.fromstring(svg)
-        self.assertIn("Shipping signal", svg)
-        self.assertIn("1,314", svg)
-        self.assertIn("Latest push: artex-lab-setup (3h ago)", svg)
-        self.assertIn("Language mix", svg)
-        self.assertIn("Go", svg)
-        self.assertEqual(svg.count('class="week-bar"'), 12)
+        self.assertIn('data-theme="dark"', svg)
+        self.assertIn('fill="#091B1C"', svg)
+        self.assertIn("#7AD8C0", svg)
         self.assertNotIn("http://", svg.replace('xmlns="http://www.w3.org/2000/svg"', ""))
         self.assertNotIn("https://", svg)
+
+    def test_unknown_theme_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            render_mod.render_dashboard_svg(_fixture_data(), "sepia")
+
+    def test_theme_palette_contrast(self) -> None:
+        def luminance(value: str) -> float:
+            value = value.lstrip("#")
+            channels = [int(value[idx : idx + 2], 16) / 255 for idx in (0, 2, 4)]
+            def linear(channel: float) -> float:
+                return channel / 12.92 if channel <= 0.03928 else ((channel + 0.055) / 1.055) ** 2.4
+            r, g, b = [linear(channel) for channel in channels]
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        def contrast(fg: str, bg: str) -> float:
+            high, low = sorted((luminance(fg), luminance(bg)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        for theme, palette in render_mod.PALETTES.items():
+            bg = palette["bg"]
+            for key in ("text", "body", "muted", "faint"):
+                self.assertGreaterEqual(contrast(palette[key], bg), 4.5, f"{theme} {key}")
+            for accent in palette["accents"]:
+                self.assertGreaterEqual(contrast(accent, bg), 4.5, f"{theme} {accent}")
 
     def test_validate_svg_rejects_script(self) -> None:
         with self.assertRaises(ValueError):
@@ -253,8 +280,8 @@ class RenderTests(unittest.TestCase):
 
     def test_generated_svg_is_under_readme_limit(self) -> None:
         data = _fixture_data()
-        self.assertLess(len(render_mod.render_radar_svg(data).encode()), 500_000)
-        self.assertLess(len(render_mod.render_signal_svg(data).encode()), 500_000)
+        for theme in ("light", "dark"):
+            self.assertLess(len(render_mod.render_dashboard_svg(data, theme).encode()), 500_000)
 
 
 if __name__ == "__main__":
