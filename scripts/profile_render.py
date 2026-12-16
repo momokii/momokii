@@ -50,10 +50,10 @@ _ILLEGAL_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 STYLE = """
     text { font-family: SYSTEM_SANS; }
     .serif { font-family: SYSTEM_SERIF; }
-    .live { animation: pulse 2.4s ease-in-out infinite; }
-    .ping { transform-box: fill-box; transform-origin: center; animation: ping 2.8s ease-out infinite; }
-    .radar-sweep { animation: sweep 14s linear infinite; transform-origin: RADAR_CENTER; }
-    .blip { animation: pulse 3.4s ease-in-out infinite; }
+    .live { animation: pulse 1.2s ease-in-out 3; }
+    .ping { transform-box: fill-box; transform-origin: center; animation: ping 2.4s ease-out 1 both; }
+    .radar-sweep { animation: sweep 3.8s cubic-bezier(0.2, 0.75, 0.25, 1) both; transform-origin: RADAR_CENTER; }
+    .blip { animation: pulse 1.6s ease-in-out 2; }
     .score-bar { transform-box: fill-box; transform-origin: left center; animation: grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
     .spark-bar { transform-box: fill-box; transform-origin: center bottom; animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
     .week-bar { transform-box: fill-box; transform-origin: center bottom; animation: rise 0.75s cubic-bezier(0.2, 0.7, 0.22, 1) both; }
@@ -290,8 +290,9 @@ def render_signal_svg(data: dict[str, Any]) -> str:
         f"Latest push: {latest.get('name')} ({latest.get('age')})" if latest else "Latest push: —"
     )
     desc = (
-        "Animated activity dashboard showing weekly commits across the radar repositories, "
-        "language mix across public repositories, and current public repository counts."
+        f"Animated snapshot of {_fmt_int(data.get('repo_count'))} public repositories, "
+        f"{_fmt_int(data.get('total_stars'))} stars, {_fmt_int(data.get('total_commits_90d'))} "
+        "commits in 90 days, weekly commit rhythm, and primary-language mix."
     )
     parts = [_open_svg(width, height, "Shipping signal for momokii", desc, _style("0px 0px"))]
     parts.append(

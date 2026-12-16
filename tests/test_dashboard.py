@@ -150,6 +150,8 @@ class ScoringTests(unittest.TestCase):
         }
         self.assertEqual(data_mod.completeness_score(full), 1.0)
         self.assertEqual(data_mod.completeness_score({}), 0.0)
+        noassertion = dict(full, license={"spdx_id": "NOASSERTION"})
+        self.assertAlmostEqual(data_mod.completeness_score(noassertion), 0.75)
         self.assertEqual(data_mod.theme_score({"description": "self-hosted CVE tool"}, self.config["theme_keywords"]), 1.0)
         self.assertEqual(data_mod.theme_score({"description": "lab tool"}, self.config["theme_keywords"]), 0.5)
         self.assertEqual(data_mod.theme_score({"description": "nothing"}, self.config["theme_keywords"]), 0.0)
@@ -229,6 +231,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("No description yet.", svg)
         self.assertEqual(svg.count('class="score-bar"'), 6)
         self.assertIn("prefers-reduced-motion", svg)
+        self.assertNotIn("infinite", svg)
 
     def test_signal_svg_is_valid_and_contains_data(self) -> None:
         svg = render_mod.render_signal_svg(_fixture_data())

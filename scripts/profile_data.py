@@ -100,7 +100,9 @@ def completeness_score(repo: dict[str, Any]) -> float:
     score = 0.0
     if _clean_text(repo.get("description")):
         score += 0.35
-    if repo.get("license"):
+    license_info = repo.get("license") or {}
+    spdx = str(license_info.get("spdx_id") or "").upper()
+    if spdx and spdx not in {"NOASSERTION", "OTHER"}:
         score += 0.25
     if _clean_text(repo.get("language")):
         score += 0.15
@@ -318,9 +320,9 @@ def fetch_commit_count(
     status, headers, body = _request(
         f"{API_ROOT}/repos/{full_name}/commits?{query}",
         token,
-        allow={409},
+        allow={404, 409},
     )
-    if status == 409:
+    if status in {404, 409}:
         return 0
     link = headers.get("Link", "") if headers else ""
     match = re.search(r'[?&]page=(\d+)>;\s*rel="last"', link)
@@ -353,9 +355,9 @@ def fetch_commit_dates(
         status, _, body = _request(
             f"{API_ROOT}/repos/{full_name}/commits?{query}",
             token,
-            allow={409},
+            allow={404, 409},
         )
-        if status == 409 or not body:
+        if status in {404, 409} or not body:
             break
         try:
             data = json.loads(body.decode("utf-8"))
