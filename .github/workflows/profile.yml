@@ -1,0 +1,57 @@
+name: Refresh profile assets
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: profile-assets-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test dashboard generator
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Generate themed dashboard SVGs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/generate_dashboard.py --out-dir dist
+
+      - name: Verify generated SVGs
+        run: |
+          for file in \
+            dist/profile-dashboard-light.svg \
+            dist/profile-dashboard-dark.svg
+          do
+            test -s "$file"
+            grep -q 'Repository radar' "$file"
+            grep -q 'Shipping signal' "$file"
+            grep -q 'Updated ' "$file"
+            grep -q 'data-theme=' "$file"
+          done
+          ! grep -qiE '<script|javascript:|<foreignObject|href="http' dist/*.svg
+
+      - uses: crazy-max/ghaction-github-pages@80cf0dddcbee30a0e5f9da6af0402c3aef8d1856 # v5.1.0
+        with:
+          target_branch: output
+          build_dir: dist
+          commit_message: Refresh profile dashboard
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
