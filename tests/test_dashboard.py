@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import generate_dashboard  # noqa: E402
 import profile_data as data_mod  # noqa: E402
 import profile_render as render_mod  # noqa: E402
+import style_snake  # noqa: E402
 
 NOW = datetime(2026, 12, 16, 6, 0, tzinfo=timezone.utc)
 
@@ -282,6 +283,31 @@ class RenderTests(unittest.TestCase):
         data = _fixture_data()
         for theme in ("light", "dark"):
             self.assertLess(len(render_mod.render_dashboard_svg(data, theme).encode()), 500_000)
+
+
+class SnakeStyleTests(unittest.TestCase):
+    RAW = '<svg viewBox="-16 -32 880 192" xmlns="http://www.w3.org/2000/svg"><desc>Generated with https://github.com/Platane/snk</desc><style>:root{--ce:#ebedf0}</style><rect class="c"/></svg>'
+
+    def test_style_snake_adds_theme_background_and_override(self) -> None:
+        light = style_snake.style_snake_svg(self.RAW, "light")
+        dark = style_snake.style_snake_svg(self.RAW, "dark")
+        ET.fromstring(light)
+        ET.fromstring(dark)
+        self.assertIn('<title>Contribution snake (light)</title>', light)
+        self.assertIn('<rect x="-16" y="-32" width="880" height="192" fill="#EDF2EE"/>', light)
+        self.assertIn('<rect x="-16" y="-32" width="880" height="192" fill="#091B1C"/>', dark)
+        self.assertIn('--ce:#D8E5DE', light)
+        self.assertIn('--ce:#12332F', dark)
+        self.assertIn('Generated with https://github.com/Platane/snk', light)
+        self.assertNotIn('<script', light.lower())
+
+    def test_style_snake_rejects_bad_input(self) -> None:
+        with self.assertRaises(ValueError):
+            style_snake.style_snake_svg("not svg", "light")
+        with self.assertRaises(ValueError):
+            style_snake.style_snake_svg(self.RAW, "sepia")
+        with self.assertRaises(ValueError):
+            style_snake.style_snake_svg('<svg xmlns="http://www.w3.org/2000/svg"/>', "light")
 
 
 if __name__ == "__main__":

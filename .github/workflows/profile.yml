@@ -26,13 +26,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test dashboard generator
+      - name: Test dashboard and snake helpers
         run: python3 -m unittest discover -s tests -v
 
       - name: Generate themed dashboard SVGs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/generate_dashboard.py --out-dir dist
+
+      - uses: Platane/snk/svg-only@d8f6715049803e982ee5ff501b6b9b7d5deeb09b # v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/snake-raw-light.svg?color_snake=#B5432C&color_dots=#D8E5DE,#B4D6C8,#84BEAA,#529D88,#277766
+            dist/snake-raw-dark.svg?color_snake=#F5C56B&color_dots=#12332F,#1B534B,#287B6E,#3EA892,#79D5C1
+
+      - name: Theme snake SVGs
+        run: |
+          python3 scripts/style_snake.py --theme light --input dist/snake-raw-light.svg --output dist/profile-snake-light.svg --remove-input
+          python3 scripts/style_snake.py --theme dark --input dist/snake-raw-dark.svg --output dist/profile-snake-dark.svg --remove-input
 
       - name: Verify generated SVGs
         run: |
@@ -46,12 +58,19 @@ jobs:
             grep -q 'Updated ' "$file"
             grep -q 'data-theme=' "$file"
           done
+          for file in dist/profile-snake-light.svg dist/profile-snake-dark.svg; do
+            test -s "$file"
+            grep -q 'Contribution snake' "$file"
+            grep -q 'Generated with https://github.com/Platane/snk' "$file"
+          done
+          grep -q 'fill="#EDF2EE"' dist/profile-snake-light.svg
+          grep -q 'fill="#091B1C"' dist/profile-snake-dark.svg
           ! grep -qiE '<script|javascript:|<foreignObject|href="http' dist/*.svg
 
       - uses: crazy-max/ghaction-github-pages@80cf0dddcbee30a0e5f9da6af0402c3aef8d1856 # v5.1.0
         with:
           target_branch: output
           build_dir: dist
-          commit_message: Refresh profile dashboard
+          commit_message: Refresh profile assets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
