@@ -20,7 +20,7 @@
 
 - Live profile HTML shows a standalone Markdown image (`<img>`) is wrapped in a paragraph link: `<p><a ...><img ...></a></p>`, adding paragraph margins and an automatic raw-asset link.
 - `<picture>` is rendered as a `<themed-picture>` block without that `<p>` wrapper. The dashboard therefore uses one combined `<picture>` sheet instead of two separate cards plus a centered “Browse all repositories” paragraph between them.
-- The previous layout had: radar image → centered link paragraph → signal image → heading → snake. The new layout is: one combined radar + signal sheet → contact links (including “All repositories”). The separate snake block was removed; it was sparse on the light theme and added a second perpetual animation competing with the dashboard. The native GitHub contribution graph remains directly below the README.
+- The previous layout had: radar image → centered link paragraph → signal image → heading → snake. The new layout is: one combined radar + signal sheet → snake panel → contact links (including “All repositories”). The snake was initially removed during the gap cleanup, then restored by user request: `scripts/style_snake.py` wraps Platane/snk's light/dark outputs with the dashboard background and matching empty-cell colours so it reads as a continuation of the sheet instead of a sparse floating grid.
 - The workflow emits the new assets before the README switches to their URLs, so there is no intentional broken-image window.
 
 ## 3. Light palette and contrast
@@ -45,5 +45,5 @@ WCAG normal-text minimum is 4.5:1; all listed roles pass. The dark palette was r
 ## 4. Caching and deployment
 
 - Raw output SVGs return `cache-control: max-age=300` (5 minutes); new content appeared publicly after about 192 seconds during the earlier refresh verification.
-- The new filenames are `profile-dashboard-light.svg` and `profile-dashboard-dark.svg`; old `repo-radar.svg` / `profile-signal.svg` / snake files are no longer referenced.
+- The new filenames are `profile-dashboard-light.svg`, `profile-dashboard-dark.svg`, `profile-snake-light.svg`, and `profile-snake-dark.svg`; old `repo-radar.svg` / `profile-signal.svg` / old snake filenames are no longer referenced.
 - Residual checks: scheduled cron timing is GitHub-controlled and can be delayed; Firefox/Safari were not tested; logged-in GitHub theme switching was verified from the `themed-picture` implementation rather than an account session.
