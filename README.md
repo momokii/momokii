@@ -8,12 +8,17 @@
 
 I'm a Product Engineer at Protergo, working on secure backend systems, DevSecOps automation, and self-hosted security tooling. I like turning messy security operations into small, inspectable tools: evidence-backed findings, replayable snapshots, and infrastructure that stays easy to own.
 
-The dashboard below re-ranks my public repositories automatically every six hours, using live commit activity, freshness, repo quality, traction, and a small curated boost.
+The dashboard and contribution snake below refresh automatically every six hours. The dashboard re-ranks my public repositories using live commit activity, freshness, repo quality, traction, and a small curated boost.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/momokii/momokii/output/profile-dashboard-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/momokii/momokii/output/profile-dashboard-light.svg">
   <img src="https://raw.githubusercontent.com/momokii/momokii/output/profile-dashboard-light.svg" alt="Animated profile dashboard: a weighted repository radar and a shipping signal with weekly commits, language mix, stars, and public repository totals; refreshed automatically." width="100%">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/momokii/momokii/output/profile-snake-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/momokii/momokii/output/profile-snake-light.svg">
+  <img src="https://raw.githubusercontent.com/momokii/momokii/output/profile-snake-light.svg" alt="Animated contribution graph snake moving through the contribution grid." width="100%">
 </picture>
 
 ### Find me
