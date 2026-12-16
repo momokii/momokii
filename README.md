@@ -8,20 +8,13 @@
 
 I'm a Product Engineer at Protergo, working on secure backend systems, DevSecOps automation, and self-hosted security tooling. I like turning messy security operations into small, inspectable tools: evidence-backed findings, replayable snapshots, and infrastructure that stays easy to own.
 
-### Selected work
+The cards below re-rank my public repositories automatically every six hours, using live commit activity, freshness, repo quality, traction, and a small curated boost.
 
-| Project | What it does |
-| --- | --- |
-| [`kevelry`](https://github.com/momokii/kevelry) | Self-hosted CVE intelligence with explainable prioritization, Change Radar, replayable snapshots, and a read-only API. One Docker image. |
-| [`shirudo-poc`](https://github.com/momokii/shirudo-poc) | Reproducible Docker and QEMU lab for the Shirudo `bpf-next` shield: signed `upatch`, CVE-2026-31431 demonstration, and TPM evidence. |
-| [`buktirilis`](https://github.com/momokii/buktirilis) | Self-hosted security workspace with scoped runs, evidence-backed findings, retests, release comparison, and frozen exports. |
-| [`go-codecheck`](https://github.com/momokii/go-codecheck) | Cross-platform desktop app that scans local codebases with Semgrep and produces readable reports. |
+<img src="https://raw.githubusercontent.com/momokii/momokii/output/repo-radar.svg" alt="Animated repository radar ranking momokii's public repositories by weighted activity, freshness, completeness, traction, and theme." width="100%">
 
-### Also building
+<p align="center"><a href="https://github.com/momokii?tab=repositories">Browse all repositories</a></p>
 
-- [`agentscope`](https://github.com/momokii/agentscope): Mission control for coding agents, with a live fleet view, full transcripts, cost tracking, and history in a single Go binary. Read-only by design.
-- [`zerodrop`](https://github.com/momokii/zerodrop): Air-gapped, zero-knowledge credential delivery with browser-side encryption and an offline QR handoff.
-- [`artex-lab-setup`](https://github.com/momokii/artex-lab-setup): Sandboxed, reproducible lab for authorised AI-assisted security testing, with an egress allowlist and cost controls.
+<img src="https://raw.githubusercontent.com/momokii/momokii/output/profile-signal.svg" alt="Animated activity dashboard showing weekly commits, public repository count, stars, and the primary-language mix." width="100%">
 
 ### Find me
 
