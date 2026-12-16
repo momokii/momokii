@@ -2,6 +2,11 @@
 .omo/
 .codegraph
 
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
 # Logs
 *.log
 

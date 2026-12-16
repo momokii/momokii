@@ -1,0 +1,258 @@
+"""Offline tests for the profile dashboard generator. No network calls."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import generate_dashboard  # noqa: E402
+import profile_data as data_mod  # noqa: E402
+import profile_render as render_mod  # noqa: E402
+
+NOW = datetime(2026, 12, 16, 6, 0, tzinfo=timezone.utc)
+
+
+def _fixture_data() -> dict:
+    repos = [
+        {
+            "name": "kevelry",
+            "description": "Self-hosted CVE intelligence with replayable snapshots.",
+            "language": "TypeScript",
+            "stars": 3,
+            "forks": 1,
+            "pushed_at": "2026-12-15T06:00:00Z",
+            "commits_90d": 200,
+            "metrics": {"activity": 1.0, "freshness": 0.98, "completeness": 0.85, "traction": 0.79, "theme": 1.0},
+            "boost": 2.0,
+            "score": 83.6,
+            "html_url": "https://github.com/momokii/kevelry",
+            "weekly": [1, 2, 0, 3, 4, 2, 1, 5, 3, 2, 4, 6],
+        },
+        {
+            "name": "boxbox-replay",
+            "description": "Formula 1 telemetry race-replay data-visualization <script>alert(1)</script> & more",
+            "language": "TypeScript",
+            "stars": 0,
+            "forks": 0,
+            "pushed_at": "2026-12-05T06:00:00Z",
+            "commits_90d": 186,
+            "metrics": {"activity": 0.99, "freshness": 0.88, "completeness": 0.85, "traction": 0.0, "theme": 1.0},
+            "boost": 0.0,
+            "score": 79.2,
+            "html_url": "https://github.com/momokii/boxbox-replay",
+            "weekly": [0, 1, 2, 1, 0, 3, 2, 1, 4, 2, 1, 0],
+        },
+        {
+            "name": "shirudo-poc",
+            "description": "",
+            "language": "Shell",
+            "stars": 0,
+            "forks": 0,
+            "pushed_at": "2026-12-13T06:00:00Z",
+            "commits_90d": 59,
+            "metrics": {"activity": 0.77, "freshness": 0.97, "completeness": 0.85, "traction": 0.0, "theme": 1.0},
+            "boost": 1.5,
+            "score": 76.0,
+            "html_url": "https://github.com/momokii/shirudo-poc",
+            "weekly": [0, 0, 1, 0, 2, 1, 0, 3, 1, 0, 2, 1],
+        },
+    ]
+    while len(repos) < 6:
+        idx = len(repos) + 1
+        repos.append(
+            {
+                "name": f"test-repo-{idx}",
+                "description": "One small tool for testing the radar.",
+                "language": "Go",
+                "stars": 0,
+                "forks": 0,
+                "pushed_at": "2026-11-01T06:00:00Z",
+                "commits_90d": idx * 10,
+                "metrics": {"activity": 0.5, "freshness": 0.5, "completeness": 0.7, "traction": 0.0, "theme": 0.5},
+                "boost": 0.0,
+                "score": 50.0 - idx,
+                "html_url": f"https://github.com/momokii/test-repo-{idx}",
+                "weekly": [1] * 12,
+            }
+        )
+    week_starts = [
+        (NOW - timedelta(weeks=11 - idx)).replace(hour=0, minute=0, second=0, microsecond=0).isoformat().replace("+00:00", "Z")
+        for idx in range(12)
+    ]
+    return {
+        "username": "momokii",
+        "updated_at": NOW.isoformat().replace("+00:00", "Z"),
+        "repo_count": 77,
+        "follower_count": 5,
+        "total_stars": 9,
+        "total_forks": 4,
+        "total_commits_90d": 1314,
+        "latest_push": {"name": "artex-lab-setup", "age": "3h ago", "pushed_at": "2026-12-16T03:20:00Z"},
+        "top_repos": repos,
+        "week_starts": week_starts,
+        "weekly_totals": [2, 5, 8, 6, 9, 8, 5, 14, 10, 7, 11, 9],
+        "languages": [
+            {"name": "Go", "count": 16, "share": 0.21},
+            {"name": "JavaScript", "count": 13, "share": 0.17},
+            {"name": "TypeScript", "count": 9, "share": 0.12},
+            {"name": "Python", "count": 8, "share": 0.10},
+            {"name": "HTML", "count": 7, "share": 0.09},
+            {"name": "Other", "count": 24, "share": 0.31},
+        ],
+        "top_language": "Go",
+        "weights": {"activity": 0.30, "freshness": 0.20, "completeness": 0.20, "traction": 0.15, "theme": 0.15},
+        "activity_window_days": 90,
+        "weekly_window_weeks": 12,
+    }
+
+
+class ScoringTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.config = data_mod.load_config()
+
+    def test_config_weights_sum_to_one(self) -> None:
+        self.assertAlmostEqual(sum(self.config["weights"].values()), 1.0)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "bad.json"
+            path.write_text('{"weights": {"activity": 1}, "top_n": 6, "activity_window_days": 90, "weekly_window_weeks": 12, "freshness_half_life_days": 60, "activity_reference": 200, "traction_saturation": 30}')
+            with self.assertRaises(ValueError):
+                data_mod.load_config(path)
+
+    def test_freshness_halves_at_half_life(self) -> None:
+        self.assertEqual(data_mod.freshness_score(NOW, NOW, 60), 1.0)
+        self.assertAlmostEqual(data_mod.freshness_score(NOW - timedelta(days=60), NOW, 60), 0.5)
+        self.assertEqual(data_mod.freshness_score(NOW + timedelta(days=1), NOW, 60), 1.0)
+
+    def test_activity_and_traction_are_bounded(self) -> None:
+        self.assertEqual(data_mod.activity_score(0, 200), 0.0)
+        self.assertEqual(data_mod.activity_score(200, 200), 1.0)
+        self.assertEqual(data_mod.activity_score(1000, 200), 1.0)
+        self.assertEqual(data_mod.traction_score(0, 0, 30), 0.0)
+        self.assertGreater(data_mod.traction_score(3, 1, 30), 0.7)
+        self.assertEqual(data_mod.traction_score(1000, 1000, 30), 1.0)
+
+    def test_completeness_and_theme(self) -> None:
+        full = {
+            "description": "A thing",
+            "license": {"spdx_id": "MIT"},
+            "language": "Go",
+            "homepage": "https://example.test",
+            "topics": ["security"],
+            "size": 10,
+        }
+        self.assertEqual(data_mod.completeness_score(full), 1.0)
+        self.assertEqual(data_mod.completeness_score({}), 0.0)
+        self.assertEqual(data_mod.theme_score({"description": "self-hosted CVE tool"}, self.config["theme_keywords"]), 1.0)
+        self.assertEqual(data_mod.theme_score({"description": "lab tool"}, self.config["theme_keywords"]), 0.5)
+        self.assertEqual(data_mod.theme_score({"description": "nothing"}, self.config["theme_keywords"]), 0.0)
+
+    def test_score_repo_with_boost(self) -> None:
+        repo = {
+            "name": "kevelry",
+            "description": "Self-hosted CVE intelligence",
+            "language": "TypeScript",
+            "license": {"spdx_id": "Apache-2.0"},
+            "size": 1200,
+            "stargazers_count": 0,
+            "forks_count": 0,
+            "pushed_at": NOW.isoformat().replace("+00:00", "Z"),
+        }
+        scored = data_mod.score_repo(repo, now=NOW, commits_90d=200, config=self.config)
+        self.assertEqual(scored["score"], 84.0)
+        self.assertEqual(scored["boost"], 2.0)
+        self.assertEqual(scored["metrics"]["activity"], 1.0)
+
+    def test_week_bucketing(self) -> None:
+        starts = data_mod.make_week_starts(NOW, 3)
+        self.assertEqual(len(starts), 3)
+        self.assertTrue(all(start.weekday() == 0 for start in starts))
+        dates = [starts[0], starts[0] + timedelta(days=6), starts[1], starts[2] + timedelta(days=1)]
+        self.assertEqual(data_mod.bucket_weekly(dates, starts), [2, 1, 1])
+        self.assertEqual(data_mod.bucket_weekly([starts[0] - timedelta(days=8)], starts), [0, 0, 0])
+
+    def test_language_mix_sums_and_buckets_other(self) -> None:
+        repos = [{"language": "Go"}, {"language": "Go"}, {"language": "Rust"}, {"language": None}, {"language": "Python"}]
+        mix = data_mod.language_mix(repos, keep=2)
+        self.assertEqual(mix[0], {"name": "Go", "count": 2, "share": 0.4})
+        self.assertEqual(sum(item["count"] for item in mix), 5)
+        self.assertIn("Other", [item["name"] for item in mix])
+        self.assertAlmostEqual(sum(item["share"] for item in mix), 1.0)
+
+    def test_relative_age(self) -> None:
+        self.assertEqual(data_mod.relative_age(NOW - timedelta(minutes=30), NOW), "just now")
+        self.assertEqual(data_mod.relative_age(NOW - timedelta(hours=5), NOW), "5h ago")
+        self.assertEqual(data_mod.relative_age(NOW - timedelta(days=3), NOW), "3d ago")
+        self.assertEqual(data_mod.relative_age(NOW - timedelta(days=75), NOW), "2mo ago")
+
+
+class ApiParsingTests(unittest.TestCase):
+    def test_fetch_repos_filters_forks_archived_excluded_and_self(self) -> None:
+        batch = [
+            {"name": "kevelry", "full_name": "momokii/kevelry"},
+            {"name": "forked", "fork": True},
+            {"name": "old", "archived": True},
+            {"name": "momokii"},
+            {"name": "skip-me"},
+        ]
+        with mock.patch.object(data_mod, "_get_json", return_value=batch):
+            repos = data_mod.fetch_repos("momokii", exclude=["skip-me"])
+        self.assertEqual([repo["name"] for repo in repos], ["kevelry"])
+
+    def test_commit_count_uses_last_link_page(self) -> None:
+        headers = {"Link": '<https://api.github.com/x?page=2>; rel="next", <https://api.github.com/x?page=7>; rel="last"'}
+        with mock.patch.object(data_mod, "_request", return_value=(200, headers, b"[]")):
+            self.assertEqual(data_mod.fetch_commit_count("momokii/kevelry", None, NOW), 7)
+        with mock.patch.object(data_mod, "_request", return_value=(200, {}, b'[{"sha": "a"}]')):
+            self.assertEqual(data_mod.fetch_commit_count("momokii/kevelry", None, NOW), 1)
+        with mock.patch.object(data_mod, "_request", return_value=(409, {}, b"")):
+            self.assertEqual(data_mod.fetch_commit_count("momokii/empty", None, NOW), 0)
+
+
+class RenderTests(unittest.TestCase):
+    def test_radar_svg_is_valid_and_escaped(self) -> None:
+        svg = render_mod.render_radar_svg(_fixture_data())
+        ET.fromstring(svg)
+        self.assertNotIn("<script", svg.lower())
+        self.assertNotIn("javascript:", svg.lower())
+        self.assertIn("Repository radar", svg)
+        self.assertIn("kevelry", svg)
+        self.assertIn("&lt;script&gt;", svg)
+        self.assertIn("30% activity", svg)
+        self.assertIn("No description yet.", svg)
+        self.assertEqual(svg.count('class="score-bar"'), 6)
+        self.assertIn("prefers-reduced-motion", svg)
+
+    def test_signal_svg_is_valid_and_contains_data(self) -> None:
+        svg = render_mod.render_signal_svg(_fixture_data())
+        ET.fromstring(svg)
+        self.assertIn("Shipping signal", svg)
+        self.assertIn("1,314", svg)
+        self.assertIn("Latest push: artex-lab-setup (3h ago)", svg)
+        self.assertIn("Language mix", svg)
+        self.assertIn("Go", svg)
+        self.assertEqual(svg.count('class="week-bar"'), 12)
+        self.assertNotIn("http://", svg.replace('xmlns="http://www.w3.org/2000/svg"', ""))
+        self.assertNotIn("https://", svg)
+
+    def test_validate_svg_rejects_script(self) -> None:
+        with self.assertRaises(ValueError):
+            generate_dashboard.validate_svg('<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>')
+        with self.assertRaises(ValueError):
+            generate_dashboard.validate_svg('<svg xmlns="http://www.w3.org/2000/svg"><foreignObject/></svg>')
+
+    def test_generated_svg_is_under_readme_limit(self) -> None:
+        data = _fixture_data()
+        self.assertLess(len(render_mod.render_radar_svg(data).encode()), 500_000)
+        self.assertLess(len(render_mod.render_signal_svg(data).encode()), 500_000)
+
+
+if __name__ == "__main__":
+    unittest.main()

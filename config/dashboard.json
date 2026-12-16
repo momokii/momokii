@@ -1,0 +1,43 @@
+{
+  "username": "momokii",
+  "exclude_repos": ["momokii"],
+  "top_n": 6,
+  "activity_window_days": 90,
+  "weekly_window_weeks": 12,
+  "freshness_half_life_days": 60,
+  "activity_reference": 200,
+  "traction_saturation": 30,
+  "weights": {
+    "activity": 0.30,
+    "freshness": 0.20,
+    "completeness": 0.20,
+    "traction": 0.15,
+    "theme": 0.15
+  },
+  "theme_keywords": [
+    "security",
+    "cve",
+    "devsecops",
+    "self-hosted",
+    "evidence",
+    "agent",
+    "credential",
+    "automation",
+    "workflow",
+    "lab",
+    "infra",
+    "proxy",
+    "deploy",
+    "terminal",
+    "telemetry",
+    "replay"
+  ],
+  "curated_boost": {
+    "kevelry": 2.0,
+    "shirudo-poc": 1.5,
+    "buktirilis": 1.5,
+    "agentscope": 1.5,
+    "go-codecheck": 2.5,
+    "zerodrop": 2.0
+  }
+}
