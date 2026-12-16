@@ -358,11 +358,12 @@ def _signal_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> t
     )
     stats = [
         (_fmt_int(data.get("repo_count")), "public repositories", accents[0]),
-        (_fmt_int(data.get("total_stars")), f"stars earned / {_fmt_int(data.get('total_forks'))} forks", accents[1]),
-        (_fmt_int(data.get("total_commits_90d")), "commits in 90 days", accents[2]),
-        (data.get("top_language") or "Other", "top language", accents[3]),
+        (_fmt_int(data.get("total_stars")), "stars earned", accents[1]),
+        (_fmt_int(data.get("total_forks")), "forks", accents[2]),
+        (_fmt_int(data.get("total_commits_90d")), "commits in 90 days", accents[3]),
+        (data.get("top_language") or "Other", "top language", accents[4]),
     ]
-    positions = [56, 300, 548, 794]
+    positions = [56, 248, 450, 652, 854]
     for index, ((value, label, color), x) in enumerate(zip(stats, positions)):
         if index:
             parts.append(
@@ -472,7 +473,8 @@ def _signal_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> t
 
 def _pulse_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> tuple[list[str], int]:
     """Build recent ships and the aggregated 52-week activity strip."""
-    height = 424
+    ships = data.get("latest_ships") or []
+    height = max(424, 162 + len(ships) * 46 + 24)
     text = palette["text"]
     muted = palette["muted"]
     faint = palette["faint"]
@@ -488,13 +490,11 @@ def _pulse_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> tu
         f'<text x="56" y="{y0 + 68}" class="serif" font-size="44" font-weight="700" fill="{text}">Pulse</text>'
         f'<text x="1024" y="{y0 + 67}" text-anchor="end" font-size="15.5" fill="{muted}">{_esc(total_label)}</text>'
         f'<text x="56" y="{y0 + 103}" font-size="17.5" fill="{muted}">'
-        f'Newest public pushes and the 52-week commit rhythm across public repositories.</text>'
+        f'Newest public pushes and weekly public default-branch commit activity over 52 weeks.</text>'
         f'<text x="56" y="{y0 + 142}" font-size="13.5" fill="{faint}">Recent ships</text>'
-        f'<text x="600" y="{y0 + 142}" font-size="13.5" fill="{faint}">52-week activity</text>'
+        f'<text x="600" y="{y0 + 142}" font-size="13.5" fill="{faint}">52-week commit activity</text>'
     )
-    ships = data.get("latest_ships") or []
-    updated = parse_timestamp(data.get("updated_at"))
-    displayed = ships[:5]
+    displayed = ships
     for index, ship in enumerate(displayed):
         top = y0 + 162 + index * 46
         accent = accents[index % len(accents)]
@@ -503,15 +503,16 @@ def _pulse_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> tu
             f'<text x="78" y="{top + 15}" font-size="18.5" font-weight="700" fill="{text}">'
             f'{_esc(_truncate(ship.get("name") or "Unknown", 28))}</text>'
         )
-        pushed = parse_timestamp(ship.get("pushed_at"))
-        age = relative_age(pushed, updated) if pushed and updated else "recently"
+        age = ship.get("age") or "recently"
         parts.append(
             f'<text x="560" y="{top + 15}" text-anchor="end" font-size="13.2" fill="{faint}">{_esc(age)}</text>'
         )
         release = ship.get("latest_release") or {}
         tag = _truncate(str(release.get("tag") or ""), 16)
+        if tag and release.get("age"):
+            tag = f"{tag} ({release['age']})"
         description = ship.get("description") or "No description yet."
-        description = _truncate(description, 52 if tag else 64)
+        description = _truncate(description, 42 if tag else 64)
         parts.append(
             f'<text x="78" y="{top + 34}" font-size="13.6" fill="{faint}">{_esc(description)}</text>'
         )
@@ -594,10 +595,11 @@ def render_dashboard_svg(data: dict[str, Any], theme: str = "dark") -> str:
     desc = (
         f"Animated profile dashboard. Repository radar ranks {names} by weighted public GitHub "
         f"activity, freshness, completeness, traction, and theme. Pulse lists the newest public "
-        f"pushes and a 52-week commit strip across {_fmt_int(data.get('participation_repos', 0))} "
-        f"repositories. Shipping signal shows {_fmt_int(data.get('repo_count'))} public repositories, "
-        f"{_fmt_int(data.get('total_stars'))} stars, {_fmt_int(data.get('total_commits_90d'))} commits "
-        f"in 90 days, weekly commits, and language mix. Updated {updated}."
+        f"pushes, release tags, and 52-week weekly public default-branch commit activity across "
+        f"{_fmt_int(data.get('participation_repos', 0))} repositories. Shipping signal shows "
+        f"{_fmt_int(data.get('repo_count'))} public repositories, {_fmt_int(data.get('total_stars'))} "
+        f"stars, {_fmt_int(data.get('total_forks'))} forks, {_fmt_int(data.get('total_commits_90d'))} "
+        f"commits in 90 days, weekly commits, and language mix. Updated {updated}."
     )
     parts = [
         _open_svg(

@@ -95,13 +95,15 @@ def _fixture_data() -> dict:
             "description": "Self-hosted CVE intelligence with replayable snapshots.",
             "language": "TypeScript",
             "pushed_at": "2026-12-15T06:00:00Z",
-            "latest_release": {"tag": "v1.2.0", "name": "v1.2.0", "published_at": "2026-12-10T00:00:00Z"},
+            "age": "1d ago",
+            "latest_release": {"tag": "v1.2.0", "name": "v1.2.0", "published_at": "2026-12-10T00:00:00Z", "age": "6d ago"},
         },
         {
             "name": "boxbox-replay",
             "description": "Formula 1 telemetry race-replay data-visualization <script>alert(1)</script> & more",
             "language": "TypeScript",
             "pushed_at": "2026-12-05T06:00:00Z",
+            "age": "11d ago",
             "latest_release": None,
         },
         {
@@ -109,6 +111,7 @@ def _fixture_data() -> dict:
             "description": "",
             "language": "Shell",
             "pushed_at": "2026-12-13T06:00:00Z",
+            "age": "3d ago",
             "latest_release": None,
         },
     ]
@@ -255,14 +258,18 @@ class ParticipationAndReleaseTests(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         sleep.assert_called_once()
 
-    def test_fetch_latest_release_filters_drafts(self) -> None:
+    def test_fetch_latest_release_parses_latest_endpoint(self) -> None:
         body = json.dumps(
-            [{"tag_name": "v0-draft", "draft": True}, {"tag_name": "v1.0.0", "name": "First stable", "draft": False, "published_at": "2026-12-01T00:00:00Z"}]
+            {"tag_name": "v1.0.0", "name": "First stable", "draft": False, "published_at": "2026-12-01T00:00:00Z"}
         ).encode()
-        with mock.patch.object(data_mod, "_request", return_value=(200, {}, body)):
+        with mock.patch.object(data_mod, "_request", return_value=(200, {}, body)) as request:
             release = data_mod.fetch_latest_release("momokii/relay-nest", None)
         self.assertEqual(release["tag"], "v1.0.0")
         self.assertEqual(release["name"], "First stable")
+        self.assertIn("/releases/latest", request.call_args.args[0])
+        draft = json.dumps({"tag_name": "v0", "draft": True}).encode()
+        with mock.patch.object(data_mod, "_request", return_value=(200, {}, draft)):
+            self.assertIsNone(data_mod.fetch_latest_release("momokii/x", None))
         with mock.patch.object(data_mod, "_request", return_value=(404, {}, b"")):
             self.assertIsNone(data_mod.fetch_latest_release("momokii/none", None))
 
@@ -317,6 +324,8 @@ class BuildDataTests(unittest.TestCase):
         self.assertEqual(len(data["top_repos"][0]["weekly"]), 12)
         self.assertEqual([ship["name"] for ship in data["latest_ships"]], ["alpha", "beta"])
         self.assertEqual(data["latest_ships"][0]["latest_release"]["tag"], "v1.0.0")
+        self.assertEqual(data["latest_ships"][0]["age"], "1d ago")
+        self.assertIsNone(data["latest_ships"][0]["latest_release"]["age"])
 
 
 class ApiParsingTests(unittest.TestCase):
@@ -360,11 +369,14 @@ class RenderTests(unittest.TestCase):
         self.assertIn("Latest push: artex-lab-setup (3h ago)", svg)
         self.assertIn("Pulse", svg)
         self.assertIn("Recent ships", svg)
-        self.assertIn("52-week activity", svg)
+        self.assertIn("52-week commit activity", svg)
         self.assertIn("52-week total:", svg)
         self.assertIn("from 77 repos", svg)
-        self.assertIn("v1.2.0", svg)
-        self.assertIn("stars earned / 4 forks", svg)
+        self.assertIn("v1.2.0 (6d ago)", svg)
+        self.assertIn("stars earned", svg)
+        self.assertIn(">4</text>", svg)
+        self.assertIn("forks", svg)
+        self.assertIn("weekly public default-branch", svg)
         self.assertEqual(svg.count('class="score-bar"'), 6)
         self.assertEqual(svg.count('class="week-bar"'), 12)
         self.assertEqual(svg.count('class="pulse-bar"'), 52)

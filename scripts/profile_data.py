@@ -212,6 +212,19 @@ def language_mix(repos: list[dict[str, Any]], keep: int = 5) -> list[dict[str, A
     return result
 
 
+def normalize_weekly(values: list[Any], length: int = 52) -> list[int]:
+    """Clean non-negative weekly counts and align to the newest `length` weeks."""
+    cleaned: list[int] = []
+    for value in values:
+        try:
+            cleaned.append(max(0, int(value)))
+        except (TypeError, ValueError):
+            cleaned.append(0)
+    if len(cleaned) >= length:
+        return cleaned[-length:]
+    return [0] * (length - len(cleaned)) + cleaned
+
+
 def aggregate_participation(
     series_list: list[list[int] | None], length: int = 52
 ) -> list[int]:
@@ -220,12 +233,7 @@ def aggregate_participation(
     for values in series_list:
         if not values:
             continue
-        cleaned = [max(0, int(value)) for value in values]
-        aligned = (
-            cleaned[-length:]
-            if len(cleaned) >= length
-            else [0] * (length - len(cleaned)) + cleaned
-        )
+        aligned = normalize_weekly(values, length)
         for index, value in enumerate(aligned):
             totals[index] += value
     return totals
@@ -407,8 +415,8 @@ def fetch_participation(
     full_name: str,
     token: str | None,
     *,
-    retries: int = 1,
-    retry_delay: float = 1.5,
+    retries: int = 2,
+    retry_delay: float = 1.0,
 ) -> list[int] | None:
     """Return 52 weekly commit counts, or None when the stats endpoint is unavailable."""
     url = f"{API_ROOT}/repos/{full_name}/stats/participation"
@@ -433,15 +441,7 @@ def fetch_participation(
         values = payload.get("all") if isinstance(payload, dict) else None
         if not isinstance(values, list):
             return None
-        cleaned: list[int] = []
-        for value in values:
-            try:
-                cleaned.append(max(0, int(value)))
-            except (TypeError, ValueError):
-                cleaned.append(0)
-        if len(cleaned) >= 52:
-            return cleaned[-52:]
-        return [0] * (52 - len(cleaned)) + cleaned
+        return normalize_weekly(values, 52)
     return None
 
 
@@ -449,10 +449,10 @@ def fetch_latest_release(
     full_name: str,
     token: str | None,
 ) -> dict[str, Any] | None:
-    """Return the newest non-draft release, or None when the repo has none."""
+    """Return the latest published release (not a draft), or None."""
     try:
         status, _, body = _request(
-            f"{API_ROOT}/repos/{full_name}/releases?per_page=1",
+            f"{API_ROOT}/repos/{full_name}/releases/latest",
             token,
             allow={403, 404, 409},
         )
@@ -461,22 +461,19 @@ def fetch_latest_release(
     if status != 200 or not body:
         return None
     try:
-        data = json.loads(body.decode("utf-8"))
+        release = json.loads(body.decode("utf-8"))
     except json.JSONDecodeError:
         return None
-    if not isinstance(data, list):
+    if not isinstance(release, dict) or release.get("draft"):
         return None
-    for release in data:
-        if not isinstance(release, dict) or release.get("draft"):
-            continue
-        tag = _clean_text(release.get("tag_name") or release.get("name"), 40)
-        if tag:
-            return {
-                "tag": tag,
-                "name": _clean_text(release.get("name"), 80),
-                "published_at": release.get("published_at"),
-            }
-    return None
+    tag = _clean_text(release.get("tag_name") or release.get("name"), 40)
+    if not tag:
+        return None
+    return {
+        "tag": tag,
+        "name": _clean_text(release.get("name"), 80),
+        "published_at": release.get("published_at"),
+    }
 
 
 def build_dashboard_data(
@@ -498,12 +495,9 @@ def build_dashboard_data(
     for repo in raw_repos:
         commits_90d = fetch_commit_count(repo["full_name"], token, since_activity)
         scored.append(score_repo(repo, now=now, commits_90d=commits_90d, config=config))
-        try:
-            series = fetch_participation(
-                repo["full_name"], token, retries=participation_retries
-            )
-        except ApiError:
-            series = None
+        series = fetch_participation(
+            repo["full_name"], token, retries=participation_retries
+        )
         if series is not None:
             participation_series.append(series)
     scored.sort(key=lambda item: (-item["score"], item["name"].lower()))
@@ -523,14 +517,15 @@ def build_dashboard_data(
     latest_ships: list[dict[str, Any]] = []
     for index, item in enumerate(by_push):
         ship = dict(item)
-        ship["latest_release"] = None
+        pushed = parse_timestamp(item.get("pushed_at"))
+        ship["age"] = relative_age(pushed, now) if pushed else "recently"
+        release = None
         if index < release_count:
-            try:
-                ship["latest_release"] = fetch_latest_release(
-                    f"{username}/{item['name']}", token
-                )
-            except ApiError:
-                ship["latest_release"] = None
+            release = fetch_latest_release(f"{username}/{item['name']}", token)
+            if release is not None:
+                published = parse_timestamp(release.get("published_at"))
+                release["age"] = relative_age(published, now) if published else None
+        ship["latest_release"] = release
         latest_ships.append(ship)
 
     week_starts = make_week_starts(now, int(config["weekly_window_weeks"]))
