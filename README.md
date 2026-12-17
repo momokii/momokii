@@ -6,7 +6,7 @@
   <img src="https://raw.githubusercontent.com/momokii/momokii/main/assets/header-light.svg" alt="Kelana Chandra Helyandika, Product Engineer focused on secure backend systems, DevSecOps automation, and self-hosted security tooling." width="100%">
 </picture>
 
-I'm a Product Engineer at Protergo, working on secure backend systems, DevSecOps automation, and self-hosted security tooling. I like turning messy security operations into small, inspectable tools: evidence-backed findings, replayable snapshots, and infrastructure that stays easy to own.
+I'm a Product Engineer working on secure backend systems, DevSecOps automation, and self-hosted security tooling. I like turning messy security operations into small, inspectable tools: evidence-backed findings, replayable snapshots, and infrastructure that stays easy to own.
 
 The dashboard and contribution snake below refresh automatically every six hours. The dashboard re-ranks my public repositories using live commit activity, freshness, repo quality, traction, and a small curated boost; it also logs the newest ships and tracks the 52-week commit rhythm, language mix, stars, and forks.
 
