@@ -57,7 +57,9 @@ jobs:
             grep -q 'Pulse' "$file"
             grep -q 'Recent ships' "$file"
             grep -q '52-week commit activity' "$file"
-            grep -q 'class="pulse-bar"' "$file"
+            if ! grep -q 'class="pulse-bar"' "$file"; then
+              grep -q 'Weekly activity is unavailable for this snapshot.' "$file"
+            fi
             grep -q 'Shipping signal' "$file"
             grep -q 'Updated ' "$file"
             grep -q 'data-theme=' "$file"

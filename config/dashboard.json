@@ -3,7 +3,6 @@
   "exclude_repos": ["momokii"],
   "top_n": 6,
   "latest_ships": 5,
-  "latest_releases": 5,
   "participation_retries": 2,
   "activity_window_days": 90,
   "weekly_window_weeks": 12,

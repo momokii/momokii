@@ -2,7 +2,7 @@
 
 The published profile is driven by [`README.md`](../README.md), two static SVG headers in [`assets/`](../assets), and one dynamically generated dashboard with light/dark variants.
 
-- [`config/dashboard.json`](../config/dashboard.json): weights, keyword list, curated boost, `latest_ships`/`latest_releases` limits, and `participation_retries` for the weighted ranking and Pulse modules.
+- [`config/dashboard.json`](../config/dashboard.json): weights, keyword list, curated boost, `latest_ships` limit, and `participation_retries` for the weighted ranking and Pulse modules.
 - [`scripts/generate_dashboard.py`](../scripts/generate_dashboard.py): fetches public GitHub data and writes `profile-dashboard-light.svg` and `profile-dashboard-dark.svg` to `dist/`, published to the `output` branch. Current modules: weighted **Repository radar**, **Pulse** (recent ships/releases and a 52-week strip labeled weekly public default-branch commit activity via `/stats/participation`), and **Shipping signal** (weekly commits, language mix, stars/forks).
 - [`scripts/style_snake.py`](../scripts/style_snake.py): wraps the Platane/snk contribution snakes with a matching theme background and empty-cell colours, producing `profile-snake-light.svg` and `profile-snake-dark.svg`.
 - [`.github/workflows/profile.yml`](../.github/workflows/profile.yml): runs every six hours (`17 */6 * * *` UTC), on push to `main`, and on manual dispatch; runs the unit tests, regenerates both dashboard variants and both snake variants, verifies them, and publishes `output`.

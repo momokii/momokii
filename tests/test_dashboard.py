@@ -244,6 +244,11 @@ class ParticipationAndReleaseTests(unittest.TestCase):
     def test_fetch_participation_returns_none_for_forbidden_or_202(self) -> None:
         with mock.patch.object(data_mod, "_request", return_value=(403, {}, b'{}')):
             self.assertIsNone(data_mod.fetch_participation("momokii/x", None))
+        with mock.patch.object(
+            data_mod, "_request", return_value=(403, {"X-RateLimit-Remaining": "0"}, b'{}')
+        ):
+            with self.assertRaises(data_mod.ApiError):
+                data_mod.fetch_participation("momokii/x", None, retries=0)
         with mock.patch.object(data_mod, "_request", return_value=(202, {}, b"")):
             with mock.patch.object(data_mod.time, "sleep"):
                 self.assertIsNone(data_mod.fetch_participation("momokii/x", None, retries=0))
@@ -257,18 +262,31 @@ class ParticipationAndReleaseTests(unittest.TestCase):
         self.assertEqual(values, [4] * 52)
         self.assertEqual(request.call_count, 2)
         sleep.assert_called_once()
+        with mock.patch.object(
+            data_mod,
+            "_request",
+            side_effect=[(403, {"X-RateLimit-Remaining": "0"}, b""), (200, {}, body)],
+        ) as request, mock.patch.object(data_mod.time, "sleep") as sleep:
+            values = data_mod.fetch_participation("momokii/x", None, retries=1)
+        self.assertEqual(values, [4] * 52)
+        self.assertEqual(request.call_count, 2)
+        sleep.assert_called_once()
 
-    def test_fetch_latest_release_parses_latest_endpoint(self) -> None:
+    def test_fetch_latest_release_filters_drafts_and_handles_prereleases(self) -> None:
         body = json.dumps(
-            {"tag_name": "v1.0.0", "name": "First stable", "draft": False, "published_at": "2026-12-01T00:00:00Z"}
+            [
+                {"tag_name": "v0-draft", "draft": True},
+                {"tag_name": "v2.0.0-rc1", "name": "RC", "draft": False, "prerelease": True, "published_at": "2026-12-01T00:00:00Z"},
+                {"tag_name": "v1.0.0", "name": "First stable", "draft": False, "published_at": "2026-11-01T00:00:00Z"},
+            ]
         ).encode()
         with mock.patch.object(data_mod, "_request", return_value=(200, {}, body)) as request:
             release = data_mod.fetch_latest_release("momokii/relay-nest", None)
-        self.assertEqual(release["tag"], "v1.0.0")
-        self.assertEqual(release["name"], "First stable")
-        self.assertIn("/releases/latest", request.call_args.args[0])
-        draft = json.dumps({"tag_name": "v0", "draft": True}).encode()
-        with mock.patch.object(data_mod, "_request", return_value=(200, {}, draft)):
+        self.assertEqual(release["tag"], "v2.0.0-rc1")
+        self.assertEqual(release["name"], "RC")
+        self.assertIn("/releases?per_page=5", request.call_args.args[0])
+        drafts_only = json.dumps([{"tag_name": "v0", "draft": True}]).encode()
+        with mock.patch.object(data_mod, "_request", return_value=(200, {}, drafts_only)):
             self.assertIsNone(data_mod.fetch_latest_release("momokii/x", None))
         with mock.patch.object(data_mod, "_request", return_value=(404, {}, b"")):
             self.assertIsNone(data_mod.fetch_latest_release("momokii/none", None))
@@ -372,7 +390,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("52-week commit activity", svg)
         self.assertIn("52-week total:", svg)
         self.assertIn("from 77 repos", svg)
-        self.assertIn("v1.2.0 (6d ago)", svg)
+        self.assertIn("release v1.2.0 (6d ago)", svg)
         self.assertIn("stars earned", svg)
         self.assertIn(">4</text>", svg)
         self.assertIn("forks", svg)

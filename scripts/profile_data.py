@@ -51,9 +51,8 @@ def load_config(path: Path | str | None = None) -> dict[str, Any]:
     ):
         if float(config[key]) <= 0:
             raise ValueError(f"{key} must be positive")
-    for key in ("latest_ships", "latest_releases"):
-        if int(config.get(key, 0)) < 0:
-            raise ValueError(f"{key} must be zero or positive")
+    if int(config.get("latest_ships", 0)) < 0:
+        raise ValueError("latest_ships must be zero or positive")
     if int(config.get("participation_retries", 0)) < 0:
         raise ValueError("participation_retries must be zero or positive")
     return config
@@ -239,6 +238,13 @@ def aggregate_participation(
     return totals
 
 
+def timestamp_age(
+    value: str | None, now: datetime, fallback: str | None = "recently"
+) -> str | None:
+    parsed = parse_timestamp(value)
+    return relative_age(parsed, now) if parsed else fallback
+
+
 def relative_age(then: datetime, now: datetime) -> str:
     seconds = max(0.0, (now - then).total_seconds())
     hours = seconds / 3600.0
@@ -422,10 +428,22 @@ def fetch_participation(
     url = f"{API_ROOT}/repos/{full_name}/stats/participation"
     for attempt in range(retries + 1):
         try:
-            status, _, body = _request(url, token, allow={403, 404, 409})
+            status, headers, body = _request(url, token, allow={403, 404, 409})
         except ApiError:
             return None
-        if status in {403, 404, 409}:
+        if status == 403:
+            retry_after = headers.get("Retry-After") if headers else None
+            remaining = headers.get("X-RateLimit-Remaining") if headers else None
+            if retry_after or remaining == "0":
+                if attempt >= retries:
+                    raise ApiError(
+                        f"GitHub rate limit while reading participation for {full_name}"
+                    )
+                delay = float(retry_after) if retry_after and retry_after.isdigit() else 60.0
+                time.sleep(delay)
+                continue
+            return None
+        if status in {404, 409}:
             return None
         if status == 202:
             if attempt >= retries:
@@ -449,10 +467,10 @@ def fetch_latest_release(
     full_name: str,
     token: str | None,
 ) -> dict[str, Any] | None:
-    """Return the latest published release (not a draft), or None."""
+    """Return the newest published non-draft release (including prereleases), or None."""
     try:
         status, _, body = _request(
-            f"{API_ROOT}/repos/{full_name}/releases/latest",
+            f"{API_ROOT}/repos/{full_name}/releases?per_page=5",
             token,
             allow={403, 404, 409},
         )
@@ -461,19 +479,22 @@ def fetch_latest_release(
     if status != 200 or not body:
         return None
     try:
-        release = json.loads(body.decode("utf-8"))
+        releases = json.loads(body.decode("utf-8"))
     except json.JSONDecodeError:
         return None
-    if not isinstance(release, dict) or release.get("draft"):
+    if not isinstance(releases, list):
         return None
-    tag = _clean_text(release.get("tag_name") or release.get("name"), 40)
-    if not tag:
-        return None
-    return {
-        "tag": tag,
-        "name": _clean_text(release.get("name"), 80),
-        "published_at": release.get("published_at"),
-    }
+    for release in releases:
+        if not isinstance(release, dict) or release.get("draft"):
+            continue
+        tag = _clean_text(release.get("tag_name") or release.get("name"), 40)
+        if tag:
+            return {
+                "tag": tag,
+                "name": _clean_text(release.get("name"), 80),
+                "published_at": release.get("published_at"),
+            }
+    return None
 
 
 def build_dashboard_data(
@@ -508,23 +529,18 @@ def build_dashboard_data(
         aggregate_participation(participation_series) if participation_series else []
     )
     latest_ship_count = max(0, int(config.get("latest_ships", 5)))
-    release_count = max(0, int(config.get("latest_releases", 5)))
     by_push = sorted(
         (item for item in scored if item["pushed_at"]),
         key=lambda item: item["pushed_at"],
         reverse=True,
     )[:latest_ship_count]
     latest_ships: list[dict[str, Any]] = []
-    for index, item in enumerate(by_push):
+    for item in by_push:
         ship = dict(item)
-        pushed = parse_timestamp(item.get("pushed_at"))
-        ship["age"] = relative_age(pushed, now) if pushed else "recently"
-        release = None
-        if index < release_count:
-            release = fetch_latest_release(f"{username}/{item['name']}", token)
-            if release is not None:
-                published = parse_timestamp(release.get("published_at"))
-                release["age"] = relative_age(published, now) if published else None
+        ship["age"] = timestamp_age(item.get("pushed_at"), now) or "recently"
+        release = fetch_latest_release(f"{username}/{item['name']}", token)
+        if release is not None:
+            release["age"] = timestamp_age(release.get("published_at"), now, None)
         ship["latest_release"] = release
         latest_ships.append(ship)
 
@@ -548,10 +564,9 @@ def build_dashboard_data(
     )
     latest_push = None
     if latest:
-        latest_dt = parse_timestamp(latest["pushed_at"])
         latest_push = {
             "name": latest["name"],
-            "age": relative_age(latest_dt, now) if latest_dt else "recently",
+            "age": timestamp_age(latest["pushed_at"], now) or "recently",
             "pushed_at": latest["pushed_at"],
         }
 

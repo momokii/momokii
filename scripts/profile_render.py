@@ -490,7 +490,7 @@ def _pulse_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> tu
         f'<text x="56" y="{y0 + 68}" class="serif" font-size="44" font-weight="700" fill="{text}">Pulse</text>'
         f'<text x="1024" y="{y0 + 67}" text-anchor="end" font-size="15.5" fill="{muted}">{_esc(total_label)}</text>'
         f'<text x="56" y="{y0 + 103}" font-size="17.5" fill="{muted}">'
-        f'Newest public pushes and weekly public default-branch commit activity over 52 weeks.</text>'
+        f'Newest pushes, releases, and weekly public default-branch commit activity over 52 weeks.</text>'
         f'<text x="56" y="{y0 + 142}" font-size="13.5" fill="{faint}">Recent ships</text>'
         f'<text x="600" y="{y0 + 142}" font-size="13.5" fill="{faint}">52-week commit activity</text>'
     )
@@ -508,11 +508,15 @@ def _pulse_section(data: dict[str, Any], palette: dict[str, Any], y0: int) -> tu
             f'<text x="560" y="{top + 15}" text-anchor="end" font-size="13.2" fill="{faint}">{_esc(age)}</text>'
         )
         release = ship.get("latest_release") or {}
-        tag = _truncate(str(release.get("tag") or ""), 16)
+        raw_tag = _truncate(str(release.get("tag") or ""), 14)
+        tag = f"release {raw_tag}" if raw_tag else ""
         if tag and release.get("age"):
             tag = f"{tag} ({release['age']})"
         description = ship.get("description") or "No description yet."
-        description = _truncate(description, 42 if tag else 64)
+        description_limit = (
+            max(20, min(64, int((466 - len(tag) * 6.4) / 6.6))) if tag else 64
+        )
+        description = _truncate(description, description_limit)
         parts.append(
             f'<text x="78" y="{top + 34}" font-size="13.6" fill="{faint}">{_esc(description)}</text>'
         )
